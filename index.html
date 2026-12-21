@@ -325,72 +325,83 @@ function hurtKnight(from){
 // ---------- mushroom brutes ----------
 const MATK=[.14,.42,.56,.64,.7,.84,1.0],MHIT=4,REACH=16;
 // each area places its own brutes when it first comes into view; they guard that area and never leave it
-// ---------- the Milltoad (your Milltoad Combat kit, assets/enemies/milltoad) ----------
-// One sheet of 192x96 cells, 8 columns, feet at (148, 90), facing left: tongue attack in frames 0-23,
-// fan guard in 24-63. It stays in place. When the duck's fire is coming it turns on its fan:
-// the wind stops the flame at the toad, so it (and anything behind it) never burns.
-const TOAD={atk:[460,140,210,170,150,140,100,70,50,50,50,60,70,70,60,60,60,60,70,110,130,160,110,340],
-  tip:[null,null,null,null,null,null,null,125,110,71,35,20,19,19,19,37,68,94,116,null,null,null,null,null],   // tongue tip x per attack frame
-  hit:[11,12,13,14],   // attack frames where the tongue hurts
-  guard:[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],
-  shield:[15,31],loop:[18,28]};   // guard frames that deflect; loop while the fire lasts
-const TOAD_ATK=TOAD.atk.reduce((a,b)=>a+b,0)/1000,TOAD_OUT=TOAD.atk.slice(0,7).reduce((a,b)=>a+b,0)/1000; // the tongue leaves on frame 7
-const TF=Array.from({length:64},(_,i)=>[(i%8)*192,(i/8|0)*96,192,96,148,90]);   // frame boxes
-const HKT=HK2*1.05,TOAD_HP=6,TOAD_DIE=.75;   // about 40 units tall: taller than the knight can jump
-// its body, from the sheet's idle frame: 38 px ahead of the feet, 33 behind, 68 tall (a little trimmed)
+// ---------- the Milltoad (your Milltoad sheets, assets/enemies/milltoad) ----------
+// One sheet of 192x96 cells, 9 columns, feet at (148, 90), facing left, each clip on its own rows
+// (see milltoad.json). It hops after you inside its area, lashes its tongue at knee height, and
+// when the duck's fire is coming it turns on its fan: the wind stops the flame at the toad, so it
+// (and anything behind it) never burns.
+const TOAD={idle:{start:0,ms:[110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110]},hop:{start:36,ms:[70,60,60,60,60,60,60,70,90]},attack:{start:45,ms:[110,110,110,110,110,110,110,110,110,120,110,90,60,50,50,60,70,70,60,60,60,70,110,130,160,110,300],tip:[null,null,null,null,null,null,null,null,null,null,null,null,67,31,16,15,15,15,33,64,90,null,null,null,null,null,null],active:[13,14,15,16,17,18]},hurt:{start:72,ms:[60,70,80,80,90,100,90,80,80]},death:{start:81,ms:[90,100,110,120,140,160,140,120,110,110,110,110,110,110,110,110,110,110,110,100,100,100,100,100,100,100,100]},guard:{start:108,ms:[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],deflect:[15,31]}};
+const TOAD_LEN={};for(const k in TOAD)TOAD_LEN[k]=TOAD[k].ms.reduce((a,b)=>a+b,0)/1000;
+const TOAD_OUT=TOAD.attack.ms.slice(0,12).reduce((a,b)=>a+b,0)/1000;   // the tongue leaves the mouth on attack frame 12
+const TF=Array.from({length:153},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,148,90]);   // frame boxes
+const HKT=HK2*1.05,TOAD_HP=6;   // about 40 units tall: taller than the knight can jump
+// its body, from the idle frame: 38 px ahead of the feet, 33 behind, 68 tall (a little trimmed)
 const toadBody=z=>{const f=z.face<0?35:30,b=z.face<0?30:35;return [z.x-f*HKT,z.x+b*HKT,62*HKT]};
 const TOADBITS=['#e0a040','#f2c86a','#8a5a32','#cfc3a2','#6e8a3a'];
+const toadAt=(clip,t)=>TOAD[clip].start+Math.max(0,msFrame(t,TOAD[clip].ms));
 // guard: lead-in to frame 17, loop 18-28 while the fire lasts, then wind down through 39
 function guardFrame(z){const ms=z.t*1000,lead=18*60;
   if(ms<lead)return Math.floor(ms/60);
-  if(z.rel===undefined)return TOAD.loop[0]+Math.floor((ms-lead)/60)%(TOAD.loop[1]-TOAD.loop[0]+1);
+  if(z.rel===undefined)return 18+Math.floor((ms-lead)/60)%11;
   return Math.min(39,29+Math.floor((z.t-z.rel)*1000/60));
 }
 function toadFrame(z){
-  if(z.st==='atk')return Math.max(0,msFrame(z.t,TOAD.atk));
-  if(z.st==='guard')return 24+guardFrame(z);
-  return 0;
+  if(z.st==='ko')return toadAt('death',z.t);
+  if(z.st==='hurt')return toadAt('hurt',z.t);
+  if(z.st==='atk')return toadAt('attack',z.t);
+  if(z.st==='hop')return toadAt('hop',z.t);
+  if(z.st==='guard')return TOAD.guard.start+guardFrame(z);
+  if(z.al)return TOAD.idle.start+32+((S.clock*4+z.seed|0)%4);   // awake and watching you
+  return TOAD.idle.start+((S.clock*1000/110+z.seed*9|0)%36);    // dozing, with its bubble
 }
-const fanning=z=>{if(!z.toad||z.st!=='guard')return false;const f=guardFrame(z);return f>=TOAD.shield[0]&&f<=TOAD.shield[1]};
+const fanning=z=>{if(!z.toad||z.st!=='guard')return false;const f=guardFrame(z);return f>=TOAD.guard.deflect[0]&&f<=TOAD.guard.deflect[1]};
 // how far ahead of the knight the flame can go: up to the nearest toad with its fan up
 function fireCut(){const p=S.p;let c=Infinity;
   for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,Math.max(4,rel-20))}return c}
-function toadHit(z){if(z.st==='atk'&&z.t<TOAD_OUT){z.st='idle';z.t=0;z.cd=.9;snd(150,.15,'square',.04,90)}}
-function toadDie(z){z.kb=0;burst(z.x,GY-10,22,TOADBITS,120);burst(z.x,GY-24,10,['#cfc3a2','#8a5a32'],90)}
+// a hit makes it flinch, which also stops a tongue that hasn't left its mouth yet
+function toadHit(z){if(z.st==='guard'||(z.st==='atk'&&z.t>=TOAD_OUT))return;z.st='hurt';z.t=0}
+function toadDie(z){z.kb=0}
 function updToad(z,dt){
   const p=S.p,dx=p.x-z.x;
-  if(z.st==='ko'){if(z.t>TOAD_DIE)z.dead=1;return}
+  if(z.st==='ko'){if(z.t>TOAD_LEN.death+.1)z.dead=1;return}
   // its body is solid and touching it hurts: the knight is pushed back out
   const [L,R,Ht]=toadBody(z);
   if(S.mode==='play'&&p.y<Ht&&p.x+5>L&&p.x-5<R){p.x=p.x<z.x?L-5:R+5;if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}
   // the knight starts the duck facing it: fan on, and keep it spinning while the fire lasts
   const firing=p.duck>=0&&p.duck<FIRE_END,inPath=(z.x-p.x)*p.face>0&&Math.abs(dx)<170;
-  if(firing&&inPath&&z.st!=='guard'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-52,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
+  if(firing&&inPath&&z.st!=='guard'&&z.st!=='hurt'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-52,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
   if(z.st==='guard'){if(z.rel===undefined&&z.t>=18*.06&&!firing)z.rel=z.t;
     if(z.rel!==undefined&&z.t-z.rel>=11*.06){z.st='idle';z.t=0;z.cd=.6}return}
+  if(z.st==='hurt'){if(z.t>=TOAD_LEN.hurt){z.st='idle';z.t=0;z.cd=.5}return}
+  if(z.st==='hop'){
+    // it travels on the airborne hop frames 1-7, stopping short of the knight
+    const fi=msFrame(z.t,TOAD.hop.ms);
+    if(fi>=1&&fi<=7){const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*36*dt)),front=(z.face<0?35:30)*HKT;
+      if(Math.sign(p.x-nx)!==z.face||Math.abs(p.x-nx)>front+8)z.x=nx}
+    if(z.t>=TOAD_LEN.hop){z.st='idle';z.t=0;z.cd=.25;burst(z.x,GY-1,6,DUST,50,.4);snd(70,.1,'square',.04,40)}
+    return;
+  }
   if(z.st==='atk'){
-    const fi=msFrame(z.t,TOAD.atk);
-    if(fi===7&&!z.lick){z.lick=1;snd(520,.1,'square',.04,180)}
+    const fi=msFrame(z.t,TOAD.attack.ms),tx=TOAD.attack.tip[fi];
+    if(fi===12&&!z.lick){z.lick=1;snd(520,.1,'square',.04,180)}
     // the tongue runs from the mouth to its tip at knee height: jump over it
-    if(TOAD.hit.includes(fi)&&!z.licked){const k=HKT,mouth=z.x-z.face*(125-148)*k,tip=z.x-z.face*(TOAD.tip[fi]-148)*k,ty=GY+FOOT-14*k;
+    if(TOAD.attack.active.includes(fi)&&!z.licked&&tx!=null){const k=HKT,mouth=z.x-z.face*(109-148)*k,tip=z.x-z.face*(tx-148)*k,ty=GY+FOOT-14*k;
       if(p.x+5>Math.min(mouth,tip)&&p.x-5<Math.max(mouth,tip)&&ty>GY-p.y-20&&ty<GY-p.y+1){
         z.licked=1;const hp=S.hp;hurtKnight(z.x);if(S.hp<hp){p.kb=Math.sign(z.x-p.x)*95;pop(p.x,GY-34,'SLURP!','#ff9ab0')}}}  // reels you in
-    if(z.t>=TOAD_ATK){z.st='idle';z.t=0;z.cd=1.3+Math.random()*.9}
+    if(z.t>=TOAD_LEN.attack){z.st='idle';z.t=0;z.cd=1.3+Math.random()*.9}
     return;
   }
   z.cd-=dt;
-  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<110;
+  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<120;
   if(alert&&!z.al)pop(z.x,GY-52,'!','#ffd23a');z.al=alert;
-  if(alert){z.face=dx>0?1:-1;if(z.cd<=0&&Math.abs(dx)<70&&Math.abs(dx)>6){z.st='atk';z.t=0;z.lick=0;z.licked=0;snd(90,.25,'triangle',.05,140)}}
+  if(alert){z.face=dx>0?1:-1;
+    if(z.cd<=0&&Math.abs(dx)<70&&Math.abs(dx)>6){z.st='atk';z.t=0;z.lick=0;z.licked=0;snd(90,.25,'triangle',.05,140)}
+    else if(z.cd<=0&&Math.abs(dx)>=70&&(dx>0?z.x<z.hi-2:z.x>z.lo+2)){z.st='hop';z.t=0}}   // too far for its tongue: hop closer
 }
 function drawToad(z){
-  const fr=toadFrame(z),d=z.st==='ko'?Math.min(1,z.t/TOAD_DIE):0;
-  shadow(z.x-S.cam,GY,22,0,1-d);
-  // it breathes while it sits; when it dies it squashes flat and fades
-  const br=z.st==='idle'?Math.sin(S.clock*2.4+z.seed)*.018:0;
-  cx.save();cx.globalAlpha=1-d*d;cx.translate(z.x-S.cam,GY+FOOT);cx.scale(-z.face*HKT*(1+d*.35),HKT*(1+br-d*.6));
-  cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
-  cx.drawImage((z.hit>0&&z.st!=='ko')||(d>0&&d<.15)?ART.toadW:ART.toad,TF[fr][0],TF[fr][1],192,96,-148,-90,192,96);cx.restore();
+  const fr=toadFrame(z),d=z.st==='ko'?Math.min(1,z.t/TOAD_LEN.death):0;
+  shadow(z.x-S.cam,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
+  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT,-z.face,HKT);
 }
 
 function spawnArea(i){
@@ -667,7 +678,7 @@ const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
-  ...[['TOAD',0,24,9],['FAN',24,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
+  ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
 function drawSheet(t){

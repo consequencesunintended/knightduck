@@ -117,9 +117,10 @@ python3 tools/cut_sheet.py cut my-sheet.png frames
 
 The standard layout covers enemies that walk, swing, jump, flinch and die. An enemy that
 does something new needs a little code of its own. The **Milltoad** (`assets/enemies/milltoad/`)
-is the example: it has a tongue attack with tongue-tip positions per frame and a fan guard that
-blocks the duck's fire, and no walk, hurt or death clips (it stays put, flashes when hit, and
-squashes and fades when it dies). Its code is the `TOAD` block in `index.html`: `updToad()`
+is the example: it hops instead of walking, has a tongue attack with a tongue-tip position per
+frame, and a fan guard that blocks the duck's fire. Its three source sheets are combined into one,
+each clip starting on a new row, with the layout and frame times in `milltoad.json` (the sources
+are in `source-sheets/enemies/milltoad/`). Its code is the `TOAD` block in `index.html`: `updToad()`
 for behaviour, `drawToad()` for drawing, `fireCut()` for where its wind stops the flame. A new
 kind of enemy can follow the same pattern: a sheet, a table of frame times from its JSON, and
 an update and a draw function.

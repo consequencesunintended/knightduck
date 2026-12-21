@@ -25,8 +25,9 @@ then open http://localhost:8000.
 | Enter | start |
 
 Two enemies so far: the **Grimcap** mushroom brutes, and from the second area the **Milltoads**,
-which sit in place with a windmill on their backs, too big to jump over and harmful to touch. Their long tongue lashes out at knee
-height (jump over it) and reels you in. When you breathe the duck's fire at one, it turns on its
+with windmills on their backs. They doze in their area and hop after you once you come close;
+they're too big to jump over and harmful to touch. Their long tongue lashes out at knee height
+(jump over it) and reels you in. When you breathe the duck's fire at one, it turns on its
 fan and the wind stops the flame at the toad, protecting it and anything behind it. Smash it.
 
 Being hit while charging cancels the charge. Clearing an area gives a heart, but you can
@@ -63,7 +64,7 @@ assets/                    what the game loads
       grimcap-hurt-death.png injured, jump and death frames
       grimcap-burn.png       burning to ash
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
-    milltoad/              the Milltoad: one sheet (192x96 cells) with tongue attack and fan guard
+    milltoad/              the Milltoad: your three sheets combined (192x96 cells), clips in milltoad.json
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees) and animated items
 source-sheets/             the original art, kept untouched, for re-cutting
