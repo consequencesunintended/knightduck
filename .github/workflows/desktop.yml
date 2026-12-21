@@ -38,7 +38,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       # zip the Mac app with ditto so its internal symlinks survive (a plain upload copies them as files)
       - if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent "dist/mac-universal/Knight & Duck.app" dist/KnightDuck-mac.zip
+        run: ls dist/mac-universal && ditto -c -k --keepParent dist/mac-universal/*.app dist/KnightDuck-mac.zip
       - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.name }}
