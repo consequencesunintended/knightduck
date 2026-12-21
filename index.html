@@ -246,6 +246,10 @@ const DUCK={"knightMs":[120,110,110,105,90,120,110,125,155,60,60,60,60,60,60,60,
 const DUCK_NEED=3;            // charged power attacks needed to earn the duck
 const HKD=HK*117/39;          // the special's 64px cells, scaled to the knight's size
 const DUCK_END=DUCK.knightMs.reduce((a,b)=>a+b,0)/1000;
+// the flame is drawn stretched so it reaches over half the screen; FIRE_FRONT and FIRE_BACK are
+// where each fire frame's flame starts and ends in its 128px cell, so it burns exactly what it touches
+const FIRE_X=2.2,FIRE_Y=1.2;
+const FIRE_FRONT=[22,50,75,87,101,110,119,108,118,121,110,115,127,121,113],FIRE_BACK=[0,0,0,0,0,0,0,0,0,0,0,0,20,54,87];
 const FIRE_END=(DUCK.fireAt+DUCK.fire.frames*DUCK.fire.ms)/1000;
 const BURN_END=DUCK.burnMs.reduce((a,b)=>a+b,0)/1000;
 function msFrame(t,arr){t*=1000;if(t<0)return -1;for(let i=0;i<arr.length;i++){if(t<arr[i])return i;t-=arr[i]}return arr.length-1}
@@ -296,8 +300,10 @@ function updDuck(dt){
   if(was<fa&&p.duck>=fa){snd(90,.9,'sawtooth',.09,240);snd(300,.9,'square',.03,120);S.shake=4}
   if(p.duck>=fa&&p.duck<FIRE_END-.1)S.shake=Math.max(S.shake,1.5);
   // from the moment the flame reaches out, anything in its path catches fire
-  if(p.duck>=DUCK.hitAt/1000&&p.duck<FIRE_END-.12)for(const z of S.zs){const rel=(z.x-p.x)*p.face;
-    if(z.st!=='ko'&&rel>-4&&rel<70&&(z.y||0)<26){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
+  const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
+  if(fi>=0&&fi<DUCK.fire.frames)for(const z of S.zs){const rel=(z.x-p.x)*p.face,mx=DUCK.fire.mouth[fi][0]-27;
+    const back=(mx+FIRE_BACK[fi]*FIRE_X)*HKD-6,front=(mx+FIRE_FRONT[fi]*FIRE_X)*HKD+5;
+    if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
       if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
   if(p.duck>=DUCK_END)p.duck=-1;
 }
@@ -494,10 +500,11 @@ function drawDuck(i){
   cx.drawImage(ART.dk,(i%9)*64,(i/9|0)*64,64,64,-27,-58,64,64);
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames){const [mx,my]=DUCK.fire.mouth[fi];
-    cx.drawImage(ART.df,(fi%5)*128,(fi/5|0)*64,128,64,mx-27,my-58-32,128,64);
-    // warm light thrown by the flame
-    cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(mx+30,my-58,2,mx+30,my-58,70);
-    gr.addColorStop(0,'rgba(255,150,40,.35)');gr.addColorStop(1,'rgba(255,120,20,0)');cx.fillStyle=gr;cx.fillRect(mx-60,my-140,200,170)}
+    cx.drawImage(ART.df,(fi%5)*128,(fi/5|0)*64,128,64,mx-27,my-58-32*FIRE_Y,128*FIRE_X,64*FIRE_Y);
+    // warm light thrown along the flame
+    const lx=mx-27+FIRE_FRONT[fi]*FIRE_X*.5;
+    cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(lx,my-58,2,lx,my-58,40+FIRE_FRONT[fi]*FIRE_X*.5);
+    gr.addColorStop(0,'rgba(255,150,40,.35)');gr.addColorStop(1,'rgba(255,120,20,0)');cx.fillStyle=gr;cx.fillRect(mx-90,my-200,360,230)}
   cx.restore();
 }
 function drawKnight(){
