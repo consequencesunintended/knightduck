@@ -24,6 +24,10 @@ then open http://localhost:8000.
 | X | duck fire, earned by 3 charged slams that hit an enemy |
 | Enter | start |
 
+Two enemies so far: the **Grimcap** mushroom brutes, and from the second area the **Old Cork**
+oaks, slow and tough with a long branch whip. Fire can't kill an oak: it roots in place while
+its leaves burn away and grow back. It doesn't stagger then, which is the moment to smash it.
+
 Being hit while charging cancels the charge. Clearing an area gives a heart, but you can
 also just keep walking right.
 
@@ -58,10 +62,11 @@ assets/                    what the game loads
       grimcap-hurt-death.png injured, jump and death frames
       grimcap-burn.png       burning to ash
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
+    old-cork/              the walking oak: one sheet (128x64 cells) with its own clips
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees) and animated items
 source-sheets/             the original art, kept untouched, for re-cutting
-  knight/  enemies/grimcap/  level/  reference/
+  knight/  enemies/grimcap/  enemies/old-cork/  level/  reference/
 docs/ENEMY-GUIDE.md        how to draw and add a new enemy
 tools/cut_sheet.py         checks, builds and cuts sheets in the standard layout
 ```

@@ -56,6 +56,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span>Keep walking right, or clear an area for a heart</span>
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
+    <span>Fire can't kill the old oaks: it burns their leaves and they grow back. Smash them instead</span>
     <span><kbd>Enter</kbd> start</span>
   </div>
   <h2>Character sheet</h2>
@@ -84,6 +85,7 @@ function rng(seed){let s=(seed*9301+49297)%233280||1;return()=>(s=(s*16807)%2147
 const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/knight-power.png',
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
+  'cork.png':'assets/enemies/old-cork/old-cork.png',
   'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png'};
 
 // ---------- extra enemy types ----------
@@ -121,6 +123,7 @@ function prepArt(){
   ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
+  ART.cork=IMG['cork.png'];ART.corkW=whiteOf(ART.cork);
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
@@ -274,10 +277,10 @@ function pframe(){
 function hitZone(x0,x1,dmg,kb){
   let n=0;
   for(const z of S.zs){if(z.st==='ko'||z.x<Math.min(x0,x1)-6||z.x>Math.max(x0,x1)+6)continue;
-    n++;z.hp-=dmg;z.hit=.12;z.kb=(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
-    burst(z.x,GY-12,8,SPORE,80);
-    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.kind?20:10;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
-    else{z.st='hurt';z.t=0}}
+    n++;z.hp-=dmg;z.hit=.12;z.kb=(z.x>S.p.x?1:-1)*kb*(z.cork?(z.st==='reborn'?0:.3):1);z.face=z.x>S.p.x?-1:1;
+    burst(z.x,GY-12,8,z.cork?BARK:SPORE,80);
+    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=z.cork?0:1.3;S.score+=z.cork?30:z.kind?20:10;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
+    else if(!(z.cork&&z.st==='reborn')){z.st='hurt';z.t=0}}   // a regrowing oak doesn't stagger
   return n;
 }
 function slam(){
@@ -303,6 +306,7 @@ function updDuck(dt){
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames)for(const z of S.zs){const rel=(z.x-p.x)*p.face,mx=DUCK.fire.mouth[fi][0]-27;
     const back=(mx+FIRE_BACK[fi]*FIRE_X)*HKD-6,front=(mx+FIRE_FRONT[fi]*FIRE_X)*HKD+5;
+    if(z.cork){if(rel>Math.min(-4,back)&&rel<front)corkBurn(z);continue}
     if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
       if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
   if(p.duck>=DUCK_END)p.duck=-1;
@@ -317,6 +321,72 @@ function hurtKnight(from){
 // ---------- mushroom brutes ----------
 const MATK=[.14,.42,.56,.64,.7,.84,1.0],MHIT=4,REACH=16;
 // each area places its own brutes when it first comes into view; they guard that area and never leave it
+// ---------- Old Cork: the walking oak (from your Old Cork kit, assets/enemies/old-cork) ----------
+// One sheet of 128x64 cells, 9 columns, roots at (92, 60), facing left. Clip timings from old-cork.json.
+// Fire doesn't kill it: it roots in place while its leaves burn away and grow back (rebirth).
+const CORK={idle:[0,[140,140,140,140,140,140,140,140,140]],walk:[9,[90,90,90,90,90,90,90,90,90]],
+  hurt:[18,[60,70,80,80,90,100,100,90,90]],
+  whip:[27,[90,90,90,110,110,120,140,60,55,50,85,70,60,60,65,80,100,110]],
+  rebirth:[45,[80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,135,135,135,135,95,95,95,95,95,95,95,95,95,95,95,95,95,95]],
+  death:[81,[115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,120,120,120,120,120,120,120,120]],
+  // the branch's hit circles [dx, dy, r] from the roots on whip frames 9-11
+  hits:{9:[[-17,-14,5],[-24,-22,5],[-31,-30,5],[-38,-36,5],[-44,-39,5],[-51,-40,5],[-58,-43,5],[-65,-44,5],[-72,-43,5]],
+    10:[[-17,-14,5],[-25,-19,5],[-34,-23,5],[-42,-25,5],[-51,-25,5],[-59,-27,5],[-68,-28,5],[-76,-27,5],[-85,-24,5]],
+    11:[[-17,-14,5],[-25,-12,5],[-33,-9,5],[-41,-6,5],[-49,-6,5],[-58,-8,5],[-66,-10,5],[-74,-10,5],[-82,-12,5]]}};
+const CORK_LEN={};for(const k of['idle','walk','hurt','whip','rebirth','death'])CORK_LEN[k]=CORK[k][1].reduce((a,b)=>a+b,0)/1000;
+const CF=Array.from({length:126},(_,i)=>[(i%9)*128,(i/9|0)*64,128,64,92,60]);   // frame boxes for spr()
+const HKC=HK2,CORK_HP=8,CORK_SP=9;
+const BARK=['#6b3a22','#9a5a32','#4c8a2c','#8fcb3c'];
+const corkFrame=(clip,t)=>CORK[clip][0]+Math.max(0,msFrame(t,CORK[clip][1]));
+function corkFrameOf(z){
+  if(z.st==='ko')return corkFrame('death',z.t);
+  if(z.st==='reborn')return corkFrame('rebirth',z.t);
+  if(z.st==='hurt')return corkFrame('hurt',z.t);
+  if(z.st==='atk')return corkFrame('whip',z.t);
+  if(z.moving)return CORK.walk[0]+((z.wt*1.6|0)%9);
+  return CORK.idle[0]+((S.clock*7+z.seed*3|0)%9);
+}
+// fire reaches it: it roots in place, the canopy burns away and buds back; it isn't harmed
+function corkBurn(z){
+  if(z.st==='ko'||z.st==='reborn')return;
+  z.st='reborn';z.t=0;z.kb=0;z.whipped=0;
+  pop(z.x,GY-44,'IT REGROWS!','#ffb347');snd(180,.5,'sawtooth',.04,90);
+}
+function updCork(z,dt){
+  const p=S.p,dx=p.x-z.x;
+  if(z.st==='ko'){if(z.t>CORK_LEN.death)z.dead=1;return}
+  if(z.st==='reborn'){z.kb=0;if(z.t>CORK_LEN.rebirth){z.st='walk';z.cd=.6}return}
+  if(z.st==='hurt'){if(z.t>CORK_LEN.hurt){z.st='walk';z.cd=.5}return}
+  if(z.st==='atk'){
+    const fi=msFrame(z.t,CORK.whip[1]),c=CORK.hits[fi];
+    if(fi===8&&!z.crack){z.crack=1;snd(240,.12,'square',.04,520)}
+    // the branch lands once per swing if any of its circles touch the knight
+    if(c&&!z.whipped){const k=HKC,top=GY-p.y-20,bot=GY-p.y;
+      for(const [sx,sy,r] of c){const x=z.x-z.face*sx*k,y=GY+FOOT+sy*k,
+        u=Math.max(p.x-5,Math.min(x,p.x+5)),v=Math.max(top,Math.min(y,bot));
+        if((x-u)**2+(y-v)**2<=(r*k)**2){z.whipped=1;burst(p.x,GY-12-p.y,8,SPARK,80);hurtKnight(z.x);break}}}
+    if(z.t>=CORK_LEN.whip){z.st='walk';z.cd=1.4+Math.random()*.8}
+    return;
+  }
+  z.cd-=dt;
+  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<90;
+  if(alert&&!z.al)pop(z.x,GY-44,'!','#ffd23a');z.al=alert;
+  if(alert){z.face=dx>0?1:-1;
+    // the branch reaches about 45 units: close to around 36, then swing
+    if(Math.abs(dx)>36){const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*z.sp*dt));if(nx!==z.x){z.x=nx;z.wt+=dt*z.sp*.6;z.moving=1}}
+    else if(Math.abs(dx)<12){const nx=Math.max(z.lo,Math.min(z.hi,z.x-z.face*z.sp*.8*dt));if(nx!==z.x){z.x=nx;z.wt+=dt*z.sp*.6;z.moving=1}} // too close: back off
+    if(z.cd<=0&&Math.abs(dx)<46&&p.y<20){z.st='atk';z.t=0;z.whipped=0;z.crack=0;snd(110,.2,'triangle',.05,70)}}
+  else if((z.pause-=dt)<=0){const d=z.tx-z.x;
+    if(Math.abs(d)<2){z.tx=z.lo+Math.random()*(z.hi-z.lo);z.pause=1.5+Math.random()*3}
+    else{z.face=d>0?1:-1;z.x+=z.face*z.sp*.5*dt;z.wt+=dt*z.sp*.3;z.moving=1}}
+  z.x=Math.max(z.lo-20,Math.min(z.hi+20,z.x));
+}
+function drawCork(z){
+  const fr=corkFrameOf(z),dead=z.st==='ko'?Math.min(1,z.t/CORK_LEN.death):0;
+  shadow(z.x-S.cam,GY,14,0,dead<.55?1:Math.max(0,1-(dead-.55)/.35));
+  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.corkW:ART.cork,CF,fr,z.x-S.cam,GY+FOOT,-z.face,HKC);
+}
+
 function spawnArea(i){
   S.spawned[i]=1;const r=rng(i*977+5),n=i===0?2:Math.min(5,2+Math.floor(i/2)),lo=i*W+12,hi=(i+1)*W-12,from=i===0?130:lo+30;
   S.left[i]=n;
@@ -325,6 +395,9 @@ function spawnArea(i){
       sp:scout?30:16+Math.min(10,i*1.5),hit:0,kb:0,cd:.4+Math.random()*.6,seed:Math.random()*5};
     for(const t of ENEMY_TYPES)if(i>=t.from&&Math.random()<t.chance){z.type=t.name;z.kind=0;z.hp=t.hp;z.sp=t.speed+Math.min(8,i);break}
     S.zs.push(z)}
+  const oaks=i>=4?2:i>=1?1:0;S.left[i]+=oaks;
+  for(let k=0;k<oaks;k++){const x=lo+60+(k+.5)*(hi-lo-80)/oaks+(r()-.5)*30;
+    S.zs.push({x,home:i,lo,hi,tx:x,pause:Math.random()*2,al:0,face:-1,st:'walk',t:0,wt:0,hp:CORK_HP,kind:0,cork:1,sp:CORK_SP,hit:0,kb:0,cd:1,seed:Math.random()*5})}
 }
 // frame in a standard sheet for the same moment
 function stdFrame(z){
@@ -353,6 +426,7 @@ function mframe(z){
 function updZ(z,dt){
   const p=S.p;z.hit=Math.max(0,z.hit-dt);z.t+=dt;z.moving=0;z.y=z.y||0;z.vy=z.vy||0;z.land=Math.max(0,(z.land||0)-dt);
   if(z.kb){z.x+=z.kb*dt;z.kb*=.86;if(Math.abs(z.kb)<2)z.kb=0}
+  if(z.cork){updCork(z,dt);return}
   // airborne: gravity in every state, so a brute hit mid-jump still falls back down
   if(z.y>0||z.vy>0){z.vy-=420*dt;z.y+=z.vy*dt;if(z.st==='jump')z.x=Math.max(z.lo,Math.min(z.hi,z.x+z.vx*dt));
     // a jumping brute hurts you if it crashes into you in the air
@@ -515,6 +589,7 @@ function drawKnight(){
   if(S.mode==='over'||!(p.inv>0&&p.inv<1.05&&(p.inv*12|0)%2))(fr>=300?drawDuck(fr-300):fr>=200?spr(cx,ART.kp,PF,fr-200,p.x-S.cam,GY+FOOT-p.y,p.face,HK*PSC):spr(cx,white?ART.kW:ART.k,KF,fr,p.x-S.cam,GY+FOOT-p.y,p.face,HK));
 }
 function drawZ(z){
+  if(z.cork)return drawCork(z);
   const fr=mframe(z),df=z.st!=='ko'?0:z.burn?Math.min(17,msFrame(z.t,DUCK.burnMs)/2|0):dieFrame(z.t);
   // the shadow thins out as the body crumbles, and is gone by the time only the sprout is left
   shadow(z.x-S.cam-z.face*1.5,GY,df>=4?14:10,z.y||0,df<9?1:Math.max(0,1-(df-9)/9));
@@ -580,7 +655,8 @@ function draw(){
 const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
-  ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15]];
+  ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
+  ...[['OAK',9,9,7],['WHIP',27,18,10],['REGROW',45,36,11],['OAK DIES',81,45,10]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'cork',F:CF,i:s+i,k:2.4})).filter((f,i)=>c<=9||i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
 function drawSheet(t){

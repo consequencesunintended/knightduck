@@ -113,6 +113,16 @@ python3 tools/cut_sheet.py cut my-sheet.png frames
 - Check the result in the game next to Grimcap and the knight. If it looks too big or
   small, change `scale` rather than resizing the art.
 
+## Enemies with their own moves
+
+The standard layout covers enemies that walk, swing, jump, flinch and die. An enemy that
+does something new needs a little code of its own. **Old Cork** (`assets/enemies/old-cork/`)
+is the example: it has a branch whip with its own hit circles and a rebirth clip played when
+fire reaches it instead of the burn row. Its code is the `CORK` block in `index.html`:
+`updCork()` for behaviour, `drawCork()` for drawing, `corkBurn()` for the fire. A new kind of
+enemy can follow the same pattern: a sheet, a table of clip start cells and frame times,
+and those three functions.
+
 ## How the game uses the rows
 
 `stdFrame()` in `index.html` picks the cell for each moment:
