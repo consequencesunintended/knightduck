@@ -543,9 +543,9 @@ function update(dt){
   S.zs=S.zs.filter(z=>z.hi>S.cam-W*1.5); // brutes left far behind are gone
   S.zs.forEach(z=>updZ(z,dt));
   // keep brutes from stacking on top of each other
-  for(const a of S.zs)for(const b of S.zs){if(a===b||a.toad||a.st==='ko'||b.st==='ko')continue;   // toads stay put
-    if(b.toad){const [L,R,Ht]=toadBody(b);if((a.y||0)<Ht&&a.x>L-5&&a.x<R+5)a.x=a.x<b.x?L-5:R+5}
-    else if(Math.abs(a.x-b.x)<11){const s=a.x<b.x?-1:1;a.x+=s*12*dt}}
+  // enemies spread apart a little; toads neither push nor get pushed (other enemies pass through them)
+  for(const a of S.zs)for(const b of S.zs){if(a===b||a.toad||b.toad||a.st==='ko'||b.st==='ko')continue;
+    if(Math.abs(a.x-b.x)<11){const s=a.x<b.x?-1:1;a.x+=s*12*dt}}
   S.zs=S.zs.filter(z=>!z.dead);
 }
 
