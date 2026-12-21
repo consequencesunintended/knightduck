@@ -56,7 +56,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span>Keep walking right, or clear an area for a heart</span>
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
-    <span>Fire can't kill the old oaks: it burns their leaves and they grow back. Smash them instead</span>
+    <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
     <span><kbd>Enter</kbd> start</span>
   </div>
   <h2>Character sheet</h2>
@@ -85,7 +85,7 @@ function rng(seed){let s=(seed*9301+49297)%233280||1;return()=>(s=(s*16807)%2147
 const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/knight-power.png',
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
-  'cork.png':'assets/enemies/cork-elder/cork-elder.png',
+  'toad.png':'assets/enemies/milltoad/milltoad.png',
   'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png'};
 
 // ---------- extra enemy types ----------
@@ -123,7 +123,7 @@ function prepArt(){
   ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
-  ART.cork=IMG['cork.png'];ART.corkW=whiteOf(ART.cork);
+  ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
@@ -277,10 +277,11 @@ function pframe(){
 function hitZone(x0,x1,dmg,kb){
   let n=0;
   for(const z of S.zs){if(z.st==='ko'||z.x<Math.min(x0,x1)-6||z.x>Math.max(x0,x1)+6)continue;
-    n++;z.hp-=dmg;z.hit=.12;z.kb=(z.x>S.p.x?1:-1)*kb*(z.cork?(z.st==='reborn'?0:.3):1);z.face=z.x>S.p.x?-1:1;
-    burst(z.x,GY-12,8,z.cork?BARK:SPORE,80);
-    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=z.cork?0:1.3;S.score+=z.cork?30:z.kind?20:10;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
-    else if(!(z.cork&&z.st==='reborn')){z.st='hurt';z.t=0}}   // a regrowing oak doesn't stagger
+    n++;z.hp-=dmg;z.hit=.12;z.kb=z.toad?0:(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
+    burst(z.x,GY-12,8,z.toad?TOADBITS:SPORE,80);
+    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad?25:z.kind?20:10;if(z.toad)toadDie(z);if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
+    else if(z.toad)toadHit(z);   // too heavy to stagger: a hit only cancels its tongue wind-up
+    else{z.st='hurt';z.t=0}}
   return n;
 }
 function slam(){
@@ -303,10 +304,13 @@ function updDuck(dt){
   if(was<fa&&p.duck>=fa){snd(90,.9,'sawtooth',.09,240);snd(300,.9,'square',.03,120);S.shake=4}
   if(p.duck>=fa&&p.duck<FIRE_END-.1)S.shake=Math.max(S.shake,1.5);
   // from the moment the flame reaches out, anything in its path catches fire
+  const cut=fireCut();
+  // the wind from a fanning toad throws the flame back as embers
+  if(cut<Infinity&&p.duck>=DUCK.fireAt/1000&&p.duck<FIRE_END&&Math.random()<dt*40)burst(p.x+p.face*cut,GY-10-Math.random()*8,2,SPARK,70,.4);
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames)for(const z of S.zs){const rel=(z.x-p.x)*p.face,mx=DUCK.fire.mouth[fi][0]-27;
     const back=(mx+FIRE_BACK[fi]*FIRE_X)*HKD-6,front=(mx+FIRE_FRONT[fi]*FIRE_X)*HKD+5;
-    if(z.cork){if(rel>Math.min(-4,back)&&rel<front)corkBurn(z);continue}
+    if(z.toad||rel>cut)continue;   // toads don't burn, and nothing behind a fanning toad does either
     if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
       if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
   if(p.duck>=DUCK_END)p.duck=-1;
@@ -321,68 +325,67 @@ function hurtKnight(from){
 // ---------- mushroom brutes ----------
 const MATK=[.14,.42,.56,.64,.7,.84,1.0],MHIT=4,REACH=16;
 // each area places its own brutes when it first comes into view; they guard that area and never leave it
-// ---------- Old Cork, the walking oak (your Cork Elder kit, assets/enemies/cork-elder) ----------
-// One sheet of 160x96 cells, 9 columns, roots at (114, 90), facing left. Clip timings from cork-elder.json.
-// Fire doesn't kill it: it roots in place while its leaves burn away and grow back (rebirth).
-const CORK={idle:[0,[140,140,140,140,140,140,140,140,140]],walk:[9,[90,90,90,90,90,90,90,90,90]],
-  hurt:[18,[60,70,80,80,90,100,100,90,90]],
-  whip:[27,[65,65,65,65,65,65,65,65,65,65,65,65,45,45,45,45,33,33,33,33,80,40,40,40,40,40,55,55,55,55,55,55,55,55,55,55]],
-  rebirth:[63,[80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,135,135,135,135,95,95,95,95,95,95,95,95,95,95,95,95,95,95]],
-  death:[99,[115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,115,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,120,120,120,120,120,120,120,120]],
-  // the branch's hit circles [dx, dy, r] from the roots on the active whip frames
-  hits:{19:[[-6,-21,4],[-11,-22,4],[-19,-23,4],[-25,-25,4],[-32,-28,4],[-39,-30,4],[-46,-32,4],[-53,-34,4],[-59,-36,4],[-66,-38,4],[-73,-40,4],[-80,-42,4],[-86,-43,5],[-91,-44,5],[-95,-44,5]],20:[[-6,-21,4],[-12,-21,4],[-20,-21,4],[-27,-21,4],[-34,-22,4],[-41,-22,4],[-48,-23,4],[-55,-23,4],[-62,-23,4],[-69,-24,4],[-75,-24,4],[-81,-25,4],[-87,-25,5],[-92,-24,5],[-96,-24,5]],21:[[-6,-20,4],[-11,-20,4],[-19,-20,4],[-26,-20,4],[-33,-19,4],[-40,-19,4],[-48,-17,4],[-55,-16,4],[-62,-15,4],[-68,-14,4],[-74,-13,4],[-80,-12,4],[-86,-12,5],[-91,-11,5],[-94,-11,5]]}};
-const CORK_LEN={};for(const k of['idle','walk','hurt','whip','rebirth','death'])CORK_LEN[k]=CORK[k][1].reduce((a,b)=>a+b,0)/1000;
-const CF=Array.from({length:144},(_,i)=>[(i%9)*160,(i/9|0)*96,160,96,114,90]);   // frame boxes for spr()
-const HKC=HK2*.8,CORK_HP=8,CORK_SP=9;
-const BARK=['#6b3a22','#9a5a32','#4c8a2c','#8fcb3c'];
-const corkFrame=(clip,t)=>CORK[clip][0]+Math.max(0,msFrame(t,CORK[clip][1]));
-function corkFrameOf(z){
-  if(z.st==='ko')return corkFrame('death',z.t);
-  if(z.st==='reborn')return corkFrame('rebirth',z.t);
-  if(z.st==='hurt')return corkFrame('hurt',z.t);
-  if(z.st==='atk')return corkFrame('whip',z.t);
-  if(z.moving)return CORK.walk[0]+((z.wt*1.6|0)%9);
-  return CORK.idle[0]+((S.clock*7+z.seed*3|0)%9);
+// ---------- the Milltoad (your Milltoad Combat kit, assets/enemies/milltoad) ----------
+// One sheet of 192x96 cells, 8 columns, feet at (148, 90), facing left: tongue attack in frames 0-23,
+// fan guard in 24-63. It stays in place. When the duck's fire is coming it turns on its fan:
+// the wind stops the flame at the toad, so it (and anything behind it) never burns.
+const TOAD={atk:[460,140,210,170,150,140,100,70,50,50,50,60,70,70,60,60,60,60,70,110,130,160,110,340],
+  tip:[null,null,null,null,null,null,null,125,110,71,35,20,19,19,19,37,68,94,116,null,null,null,null,null],   // tongue tip x per attack frame
+  hit:[11,12,13,14],   // attack frames where the tongue hurts
+  guard:[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],
+  shield:[15,31],loop:[18,28]};   // guard frames that deflect; loop while the fire lasts
+const TOAD_ATK=TOAD.atk.reduce((a,b)=>a+b,0)/1000,TOAD_OUT=TOAD.atk.slice(0,7).reduce((a,b)=>a+b,0)/1000; // the tongue leaves on frame 7
+const TF=Array.from({length:64},(_,i)=>[(i%8)*192,(i/8|0)*96,192,96,148,90]);   // frame boxes
+const HKT=HK2*.75,TOAD_HP=6,TOAD_DIE=.75;
+const TOADBITS=['#e0a040','#f2c86a','#8a5a32','#cfc3a2','#6e8a3a'];
+// guard: lead-in to frame 17, loop 18-28 while the fire lasts, then wind down through 39
+function guardFrame(z){const ms=z.t*1000,lead=18*60;
+  if(ms<lead)return Math.floor(ms/60);
+  if(z.rel===undefined)return TOAD.loop[0]+Math.floor((ms-lead)/60)%(TOAD.loop[1]-TOAD.loop[0]+1);
+  return Math.min(39,29+Math.floor((z.t-z.rel)*1000/60));
 }
-// fire reaches it: it roots in place, the canopy burns away and buds back; it isn't harmed
-function corkBurn(z){
-  if(z.st==='ko'||z.st==='reborn')return;
-  z.st='reborn';z.t=0;z.kb=0;z.whipped=0;
-  pop(z.x,GY-44,'IT REGROWS!','#ffb347');snd(180,.5,'sawtooth',.04,90);
+function toadFrame(z){
+  if(z.st==='atk')return Math.max(0,msFrame(z.t,TOAD.atk));
+  if(z.st==='guard')return 24+guardFrame(z);
+  return 0;
 }
-function updCork(z,dt){
+const fanning=z=>{if(!z.toad||z.st!=='guard')return false;const f=guardFrame(z);return f>=TOAD.shield[0]&&f<=TOAD.shield[1]};
+// how far ahead of the knight the flame can go: up to the nearest toad with its fan up
+function fireCut(){const p=S.p;let c=Infinity;
+  for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,Math.max(4,rel-14))}return c}
+function toadHit(z){if(z.st==='atk'&&z.t<TOAD_OUT){z.st='idle';z.t=0;z.cd=.9;snd(150,.15,'square',.04,90)}}
+function toadDie(z){z.kb=0;burst(z.x,GY-10,22,TOADBITS,120);burst(z.x,GY-24,10,['#cfc3a2','#8a5a32'],90)}
+function updToad(z,dt){
   const p=S.p,dx=p.x-z.x;
-  if(z.st==='ko'){if(z.t>CORK_LEN.death)z.dead=1;return}
-  if(z.st==='reborn'){z.kb=0;if(z.t>CORK_LEN.rebirth){z.st='walk';z.cd=.6}return}
-  if(z.st==='hurt'){if(z.t>CORK_LEN.hurt){z.st='walk';z.cd=.5}return}
+  if(z.st==='ko'){if(z.t>TOAD_DIE)z.dead=1;return}
+  // the knight starts the duck facing it: fan on, and keep it spinning while the fire lasts
+  const firing=p.duck>=0&&p.duck<FIRE_END,inPath=(z.x-p.x)*p.face>0&&Math.abs(dx)<170;
+  if(firing&&inPath&&z.st!=='guard'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-38,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
+  if(z.st==='guard'){if(z.rel===undefined&&z.t>=18*.06&&!firing)z.rel=z.t;
+    if(z.rel!==undefined&&z.t-z.rel>=11*.06){z.st='idle';z.t=0;z.cd=.6}return}
   if(z.st==='atk'){
-    const fi=msFrame(z.t,CORK.whip[1]),c=CORK.hits[fi];
-    if(fi===16&&!z.crack){z.crack=1;snd(240,.12,'square',.04,520)}
-    // the branch lands once per swing if any of its circles touch the knight
-    if(c&&!z.whipped){const k=HKC,top=GY-p.y-20,bot=GY-p.y;
-      for(const [sx,sy,r] of c){const x=z.x-z.face*sx*k,y=GY+FOOT+sy*k,
-        u=Math.max(p.x-5,Math.min(x,p.x+5)),v=Math.max(top,Math.min(y,bot));
-        if((x-u)**2+(y-v)**2<=(r*k)**2){z.whipped=1;burst(p.x,GY-12-p.y,8,SPARK,80);hurtKnight(z.x);break}}}
-    if(z.t>=CORK_LEN.whip){z.st='walk';z.cd=1.4+Math.random()*.8}
+    const fi=msFrame(z.t,TOAD.atk);
+    if(fi===7&&!z.lick){z.lick=1;snd(520,.1,'square',.04,180)}
+    // the tongue runs from the mouth to its tip at knee height: jump over it
+    if(TOAD.hit.includes(fi)&&!z.licked){const k=HKT,mouth=z.x-z.face*(125-148)*k,tip=z.x-z.face*(TOAD.tip[fi]-148)*k,ty=GY+FOOT-14*k;
+      if(p.x+5>Math.min(mouth,tip)&&p.x-5<Math.max(mouth,tip)&&ty>GY-p.y-20&&ty<GY-p.y+1){
+        z.licked=1;const hp=S.hp;hurtKnight(z.x);if(S.hp<hp){p.kb=Math.sign(z.x-p.x)*95;pop(p.x,GY-34,'SLURP!','#ff9ab0')}}}  // reels you in
+    if(z.t>=TOAD_ATK){z.st='idle';z.t=0;z.cd=1.3+Math.random()*.9}
     return;
   }
   z.cd-=dt;
   const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<90;
-  if(alert&&!z.al)pop(z.x,GY-44,'!','#ffd23a');z.al=alert;
-  if(alert){z.face=dx>0?1:-1;
-    // the branch reaches about 43 units: close to around 34, then swing
-    if(Math.abs(dx)>34){const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*z.sp*dt));if(nx!==z.x){z.x=nx;z.wt+=dt*z.sp*.6;z.moving=1}}
-    else if(Math.abs(dx)<12){const nx=Math.max(z.lo,Math.min(z.hi,z.x-z.face*z.sp*.8*dt));if(nx!==z.x){z.x=nx;z.wt+=dt*z.sp*.6;z.moving=1}} // too close: back off
-    if(z.cd<=0&&Math.abs(dx)<44&&p.y<20){z.st='atk';z.t=0;z.whipped=0;z.crack=0;snd(110,.2,'triangle',.05,70)}}
-  else if((z.pause-=dt)<=0){const d=z.tx-z.x;
-    if(Math.abs(d)<2){z.tx=z.lo+Math.random()*(z.hi-z.lo);z.pause=1.5+Math.random()*3}
-    else{z.face=d>0?1:-1;z.x+=z.face*z.sp*.5*dt;z.wt+=dt*z.sp*.3;z.moving=1}}
-  z.x=Math.max(z.lo-20,Math.min(z.hi+20,z.x));
+  if(alert&&!z.al)pop(z.x,GY-38,'!','#ffd23a');z.al=alert;
+  if(alert){z.face=dx>0?1:-1;if(z.cd<=0&&Math.abs(dx)<52&&Math.abs(dx)>6){z.st='atk';z.t=0;z.lick=0;z.licked=0;snd(90,.25,'triangle',.05,140)}}
 }
-function drawCork(z){
-  const fr=corkFrameOf(z),dead=z.st==='ko'?Math.min(1,z.t/CORK_LEN.death):0;
-  shadow(z.x-S.cam,GY,15,0,dead<.55?1:Math.max(0,1-(dead-.55)/.35));
-  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.corkW:ART.cork,CF,fr,z.x-S.cam,GY+FOOT,-z.face,HKC);
+function drawToad(z){
+  const fr=toadFrame(z),d=z.st==='ko'?Math.min(1,z.t/TOAD_DIE):0;
+  shadow(z.x-S.cam,GY,16,0,1-d);
+  // it breathes while it sits; when it dies it squashes flat and fades
+  const br=z.st==='idle'?Math.sin(S.clock*2.4+z.seed)*.018:0;
+  cx.save();cx.globalAlpha=1-d*d;cx.translate(z.x-S.cam,GY+FOOT);cx.scale(-z.face*HKT*(1+d*.35),HKT*(1+br-d*.6));
+  cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.drawImage((z.hit>0&&z.st!=='ko')||(d>0&&d<.15)?ART.toadW:ART.toad,TF[fr][0],TF[fr][1],192,96,-148,-90,192,96);cx.restore();
 }
 
 function spawnArea(i){
@@ -393,9 +396,9 @@ function spawnArea(i){
       sp:scout?30:16+Math.min(10,i*1.5),hit:0,kb:0,cd:.4+Math.random()*.6,seed:Math.random()*5};
     for(const t of ENEMY_TYPES)if(i>=t.from&&Math.random()<t.chance){z.type=t.name;z.kind=0;z.hp=t.hp;z.sp=t.speed+Math.min(8,i);break}
     S.zs.push(z)}
-  const oaks=i>=4?2:i>=1?1:0;S.left[i]+=oaks;
-  for(let k=0;k<oaks;k++){const x=lo+60+(k+.5)*(hi-lo-80)/oaks+(r()-.5)*30;
-    S.zs.push({x,home:i,lo,hi,tx:x,pause:Math.random()*2,al:0,face:-1,st:'walk',t:0,wt:0,hp:CORK_HP,kind:0,cork:1,sp:CORK_SP,hit:0,kb:0,cd:1,seed:Math.random()*5})}
+  const toads=i>=4?2:i>=1?1:0;S.left[i]+=toads;   // milltoads from the second area on
+  for(let k=0;k<toads;k++){const x=lo+60+(k+.5)*(hi-lo-80)/toads+(r()-.5)*30;
+    S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:TOAD_HP,kind:0,toad:1,sp:0,hit:0,kb:0,cd:1,seed:Math.random()*5})}
 }
 // frame in a standard sheet for the same moment
 function stdFrame(z){
@@ -424,7 +427,7 @@ function mframe(z){
 function updZ(z,dt){
   const p=S.p;z.hit=Math.max(0,z.hit-dt);z.t+=dt;z.moving=0;z.y=z.y||0;z.vy=z.vy||0;z.land=Math.max(0,(z.land||0)-dt);
   if(z.kb){z.x+=z.kb*dt;z.kb*=.86;if(Math.abs(z.kb)<2)z.kb=0}
-  if(z.cork){updCork(z,dt);return}
+  if(z.toad){updToad(z,dt);return}
   // airborne: gravity in every state, so a brute hit mid-jump still falls back down
   if(z.y>0||z.vy>0){z.vy-=420*dt;z.y+=z.vy*dt;if(z.st==='jump')z.x=Math.max(z.lo,Math.min(z.hi,z.x+z.vx*dt));
     // a jumping brute hurts you if it crashes into you in the air
@@ -572,7 +575,10 @@ function drawDuck(i){
   cx.drawImage(ART.dk,(i%9)*64,(i/9|0)*64,64,64,-27,-58,64,64);
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames){const [mx,my]=DUCK.fire.mouth[fi];
+    const cut=fireCut();   // a fanning toad ahead blows the flame back: it stops there
+    if(cut<Infinity){cx.save();cx.beginPath();cx.rect(-400,-400,cut/HKD+400,800);cx.clip()}
     cx.drawImage(ART.df,(fi%5)*128,(fi/5|0)*64,128,64,mx-27,my-58-32*FIRE_Y,128*FIRE_X,64*FIRE_Y);
+    if(cut<Infinity)cx.restore();
     // warm light thrown along the flame
     const lx=mx-27+FIRE_FRONT[fi]*FIRE_X*.5;
     cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(lx,my-58,2,lx,my-58,40+FIRE_FRONT[fi]*FIRE_X*.5);
@@ -587,7 +593,7 @@ function drawKnight(){
   if(S.mode==='over'||!(p.inv>0&&p.inv<1.05&&(p.inv*12|0)%2))(fr>=300?drawDuck(fr-300):fr>=200?spr(cx,ART.kp,PF,fr-200,p.x-S.cam,GY+FOOT-p.y,p.face,HK*PSC):spr(cx,white?ART.kW:ART.k,KF,fr,p.x-S.cam,GY+FOOT-p.y,p.face,HK));
 }
 function drawZ(z){
-  if(z.cork)return drawCork(z);
+  if(z.toad)return drawToad(z);
   const fr=mframe(z),df=z.st!=='ko'?0:z.burn?Math.min(17,msFrame(z.t,DUCK.burnMs)/2|0):dieFrame(z.t);
   // the shadow thins out as the body crumbles, and is gone by the time only the sprout is left
   shadow(z.x-S.cam-z.face*1.5,GY,df>=4?14:10,z.y||0,df<9?1:Math.max(0,1-(df-9)/9));
@@ -654,7 +660,7 @@ const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
-  ...[['OAK',9,9,7],['WHIP',27,36,14],['REGROW',63,36,11],['OAK DIES',99,45,10]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'cork',F:CF,i:s+i,k:1.9})).filter((f,i)=>c<=9||i%Math.ceil(c/9)===0),fps])];
+  ...[['TOAD',0,24,9],['FAN',24,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
 function drawSheet(t){

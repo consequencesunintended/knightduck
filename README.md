@@ -24,9 +24,10 @@ then open http://localhost:8000.
 | X | duck fire, earned by 3 charged slams that hit an enemy |
 | Enter | start |
 
-Two enemies so far: the **Grimcap** mushroom brutes, and from the second area the **Old Cork**
-oaks, slow and tough with a long branch whip. Fire can't kill an oak: it roots in place while
-its leaves burn away and grow back. It doesn't stagger then, which is the moment to smash it.
+Two enemies so far: the **Grimcap** mushroom brutes, and from the second area the **Milltoads**,
+which sit in place with a windmill on their backs. A Milltoad's long tongue lashes out at knee
+height (jump over it) and reels you in. When you breathe the duck's fire at one, it turns on its
+fan and the wind stops the flame at the toad, protecting it and anything behind it. Smash it.
 
 Being hit while charging cancels the charge. Clearing an area gives a heart, but you can
 also just keep walking right.
@@ -62,11 +63,11 @@ assets/                    what the game loads
       grimcap-hurt-death.png injured, jump and death frames
       grimcap-burn.png       burning to ash
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
-    cork-elder/            Old Cork, the walking oak: one sheet (160x96 cells) with its own clips
+    milltoad/              the Milltoad: one sheet (192x96 cells) with tongue attack and fan guard
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees) and animated items
 source-sheets/             the original art, kept untouched, for re-cutting
-  knight/  enemies/grimcap/  enemies/cork-elder/  level/  reference/
+  knight/  enemies/grimcap/  enemies/milltoad/  level/  reference/
 docs/ENEMY-GUIDE.md        how to draw and add a new enemy
 tools/cut_sheet.py         checks, builds and cuts sheets in the standard layout
 ```

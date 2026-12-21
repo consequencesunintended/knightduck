@@ -116,12 +116,13 @@ python3 tools/cut_sheet.py cut my-sheet.png frames
 ## Enemies with their own moves
 
 The standard layout covers enemies that walk, swing, jump, flinch and die. An enemy that
-does something new needs a little code of its own. **Old Cork** (`assets/enemies/cork-elder/`)
-is the example: it has a branch whip with its own hit circles and a rebirth clip played when
-fire reaches it instead of the burn row. Its code is the `CORK` block in `index.html`:
-`updCork()` for behaviour, `drawCork()` for drawing, `corkBurn()` for the fire. A new kind of
-enemy can follow the same pattern: a sheet, a table of clip start cells and frame times,
-and those three functions.
+does something new needs a little code of its own. The **Milltoad** (`assets/enemies/milltoad/`)
+is the example: it has a tongue attack with tongue-tip positions per frame and a fan guard that
+blocks the duck's fire, and no walk, hurt or death clips (it stays put, flashes when hit, and
+squashes and fades when it dies). Its code is the `TOAD` block in `index.html`: `updToad()`
+for behaviour, `drawToad()` for drawing, `fireCut()` for where its wind stops the flame. A new
+kind of enemy can follow the same pattern: a sheet, a table of frame times from its JSON, and
+an update and a draw function.
 
 ## How the game uses the rows
 
