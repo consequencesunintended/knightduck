@@ -33,11 +33,13 @@ runs the game in a window. Builds go to `dist/`:
 |---|---|---|
 | `npm run dist:win` | `dist/win-unpacked/KnightDuck.exe` | Windows, macOS or Linux |
 | `npm run dist:linux` | `dist/linux-unpacked/KnightDuck` | Linux or macOS |
-| `npm run dist:mac` | `dist/mac-universal/Knight & Duck.app` (Intel and Apple Silicon) | macOS only |
+| `npm run dist:mac` | the `.app` in `dist/mac-universal/` (Intel and Apple Silicon) | macOS only |
 
 Or let GitHub build all three: open the repo's **Actions** tab, pick **Desktop builds**,
 click **Run workflow**, and download the three zips from the finished run. Pushing a tag
 such as `v0.1.0` runs it too.
+GitHub's Mac machines are sometimes all busy; if the Mac job is cancelled with "not acquired",
+run the workflow again later.
 
 The builds are plain folders, which is what Steam wants; Steam is the installer and the updater.
 
@@ -66,7 +68,7 @@ The builds are plain folders, which is what Steam wants; Steam is the installer 
    |---|---|
    | Windows | `KnightDuck.exe` |
    | Linux + SteamOS | `KnightDuck` |
-   | macOS | `Knight & Duck.app` |
+   | macOS | the `.app` name from `dist/mac-universal/` |
 
 4. **Upload.** Download the Steamworks SDK. Put the three build folders in `dist/`
    (`win-unpacked`, `linux-unpacked`, `mac-universal`), fill your App ID and depot IDs into
