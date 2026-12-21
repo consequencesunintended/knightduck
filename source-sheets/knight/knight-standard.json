@@ -1,0 +1,628 @@
+{
+  "image": "knight-standard.png",
+  "width": 64,
+  "height": 64,
+  "pivot": [
+    27,
+    58
+  ],
+  "columns": 9,
+  "rows": 11,
+  "animations": {
+    "idle": {
+      "loop": true,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "ms": 200,
+          "file": "frames/Bonk-Duck_idle_0.png"
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "ms": 160,
+          "file": "frames/Bonk-Duck_idle_1.png"
+        },
+        {
+          "x": 128,
+          "y": 0,
+          "ms": 130,
+          "file": "frames/Bonk-Duck_idle_2.png"
+        },
+        {
+          "x": 192,
+          "y": 0,
+          "ms": 155,
+          "file": "frames/Bonk-Duck_idle_3.png"
+        },
+        {
+          "x": 256,
+          "y": 0,
+          "ms": 190,
+          "file": "frames/Bonk-Duck_idle_4.png"
+        }
+      ]
+    },
+    "walk": {
+      "loop": true,
+      "frames": [
+        {
+          "x": 0,
+          "y": 64,
+          "ms": 80,
+          "file": "frames/Bonk-Duck_walk_0.png"
+        },
+        {
+          "x": 64,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_1.png"
+        },
+        {
+          "x": 128,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_2.png"
+        },
+        {
+          "x": 192,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_3.png"
+        },
+        {
+          "x": 256,
+          "y": 64,
+          "ms": 80,
+          "file": "frames/Bonk-Duck_walk_4.png"
+        },
+        {
+          "x": 320,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_5.png"
+        },
+        {
+          "x": 384,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_6.png"
+        },
+        {
+          "x": 448,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_7.png"
+        },
+        {
+          "x": 512,
+          "y": 64,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_walk_8.png"
+        }
+      ]
+    },
+    "attack": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 128,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_attack_0.png"
+        },
+        {
+          "x": 64,
+          "y": 128,
+          "ms": 80,
+          "file": "frames/Bonk-Duck_attack_1.png"
+        },
+        {
+          "x": 128,
+          "y": 128,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_attack_2.png"
+        },
+        {
+          "x": 192,
+          "y": 128,
+          "ms": 120,
+          "file": "frames/Bonk-Duck_attack_3.png"
+        },
+        {
+          "x": 256,
+          "y": 128,
+          "ms": 80,
+          "file": "frames/Bonk-Duck_attack_4.png"
+        },
+        {
+          "x": 320,
+          "y": 128,
+          "ms": 60,
+          "file": "frames/Bonk-Duck_attack_5.png"
+        },
+        {
+          "x": 384,
+          "y": 128,
+          "ms": 130,
+          "file": "frames/Bonk-Duck_attack_6.png"
+        },
+        {
+          "x": 448,
+          "y": 128,
+          "ms": 100,
+          "file": "frames/Bonk-Duck_attack_7.png"
+        },
+        {
+          "x": 512,
+          "y": 128,
+          "ms": 100,
+          "file": "frames/Bonk-Duck_attack_8.png"
+        }
+      ]
+    },
+    "jump": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 192,
+          "ms": 120,
+          "file": "frames/Bonk-Duck_jump_0.png"
+        },
+        {
+          "x": 64,
+          "y": 192,
+          "ms": 130,
+          "file": "frames/Bonk-Duck_jump_1.png"
+        },
+        {
+          "x": 128,
+          "y": 192,
+          "ms": 160,
+          "file": "frames/Bonk-Duck_jump_2.png"
+        },
+        {
+          "x": 192,
+          "y": 192,
+          "ms": 130,
+          "file": "frames/Bonk-Duck_jump_3.png"
+        }
+      ]
+    },
+    "death": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 256,
+          "ms": 140,
+          "file": "frames/Bonk-Duck_death_0.png"
+        },
+        {
+          "x": 64,
+          "y": 256,
+          "ms": 120,
+          "file": "frames/Bonk-Duck_death_1.png"
+        },
+        {
+          "x": 128,
+          "y": 256,
+          "ms": 120,
+          "file": "frames/Bonk-Duck_death_2.png"
+        },
+        {
+          "x": 192,
+          "y": 256,
+          "ms": 220,
+          "file": "frames/Bonk-Duck_death_3.png"
+        },
+        {
+          "x": 256,
+          "y": 256,
+          "ms": 900,
+          "file": "frames/Bonk-Duck_death_4.png"
+        }
+      ]
+    },
+    "strain": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 320,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_strain_0.png"
+        },
+        {
+          "x": 64,
+          "y": 320,
+          "ms": 70,
+          "file": "frames/Bonk-Duck_strain_1.png"
+        },
+        {
+          "x": 128,
+          "y": 320,
+          "ms": 100,
+          "file": "frames/Bonk-Duck_strain_2.png"
+        },
+        {
+          "x": 192,
+          "y": 320,
+          "ms": 60,
+          "file": "frames/Bonk-Duck_strain_3.png"
+        },
+        {
+          "x": 256,
+          "y": 320,
+          "ms": 60,
+          "file": "frames/Bonk-Duck_strain_4.png"
+        },
+        {
+          "x": 320,
+          "y": 320,
+          "ms": 100,
+          "file": "frames/Bonk-Duck_strain_5.png"
+        },
+        {
+          "x": 384,
+          "y": 320,
+          "ms": 60,
+          "file": "frames/Bonk-Duck_strain_6.png"
+        },
+        {
+          "x": 448,
+          "y": 320,
+          "ms": 60,
+          "file": "frames/Bonk-Duck_strain_7.png"
+        },
+        {
+          "x": 512,
+          "y": 320,
+          "ms": 80,
+          "file": "frames/Bonk-Duck_strain_8.png"
+        }
+      ]
+    },
+    "charge": {
+      "loop": true,
+      "frames": [
+        {
+          "x": 0,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_0.png"
+        },
+        {
+          "x": 64,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_1.png"
+        },
+        {
+          "x": 128,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_2.png"
+        },
+        {
+          "x": 192,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_3.png"
+        },
+        {
+          "x": 256,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_4.png"
+        },
+        {
+          "x": 320,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_5.png"
+        },
+        {
+          "x": 384,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_6.png"
+        },
+        {
+          "x": 448,
+          "y": 384,
+          "ms": 40,
+          "file": "frames/Bonk-Duck_charge_7.png"
+        }
+      ]
+    },
+    "uppercut": {
+      "loop": false,
+      "frames": [
+        {
+          "x": 0,
+          "y": 448,
+          "ms": 100,
+          "file": "frames/Bonk-Duck_uppercut_0.png"
+        },
+        {
+          "x": 64,
+          "y": 448,
+          "ms": 50,
+          "file": "frames/Bonk-Duck_uppercut_1.png"
+        },
+        {
+          "x": 128,
+          "y": 448,
+          "ms": 45,
+          "file": "frames/Bonk-Duck_uppercut_2.png"
+        },
+        {
+          "x": 192,
+          "y": 448,
+          "ms": 95,
+          "file": "frames/Bonk-Duck_uppercut_3.png"
+        },
+        {
+          "x": 256,
+          "y": 448,
+          "ms": 95,
+          "file": "frames/Bonk-Duck_uppercut_4.png"
+        },
+        {
+          "x": 320,
+          "y": 448,
+          "ms": 75,
+          "file": "frames/Bonk-Duck_uppercut_5.png"
+        },
+        {
+          "x": 384,
+          "y": 448,
+          "ms": 90,
+          "file": "frames/Bonk-Duck_uppercut_6.png"
+        },
+        {
+          "x": 448,
+          "y": 448,
+          "ms": 160,
+          "file": "frames/Bonk-Duck_uppercut_7.png"
+        },
+        {
+          "x": 512,
+          "y": 448,
+          "ms": 70,
+          "file": "frames/Bonk-Duck_uppercut_8.png"
+        }
+      ]
+    },
+    "duckSpecial": {
+      "loop": false,
+      "count": 27,
+      "start": 72,
+      "durationMs": [
+        120,
+        110,
+        110,
+        105,
+        90,
+        120,
+        110,
+        125,
+        155,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        125,
+        120,
+        105
+      ],
+      "frames": [
+        {
+          "x": 0,
+          "y": 512,
+          "ms": 120,
+          "file": "frames/Duck-Special_0.png"
+        },
+        {
+          "x": 64,
+          "y": 512,
+          "ms": 110,
+          "file": "frames/Duck-Special_1.png"
+        },
+        {
+          "x": 128,
+          "y": 512,
+          "ms": 110,
+          "file": "frames/Duck-Special_2.png"
+        },
+        {
+          "x": 192,
+          "y": 512,
+          "ms": 105,
+          "file": "frames/Duck-Special_3.png"
+        },
+        {
+          "x": 256,
+          "y": 512,
+          "ms": 90,
+          "file": "frames/Duck-Special_4.png"
+        },
+        {
+          "x": 320,
+          "y": 512,
+          "ms": 120,
+          "file": "frames/Duck-Special_5.png"
+        },
+        {
+          "x": 384,
+          "y": 512,
+          "ms": 110,
+          "file": "frames/Duck-Special_6.png"
+        },
+        {
+          "x": 448,
+          "y": 512,
+          "ms": 125,
+          "file": "frames/Duck-Special_7.png"
+        },
+        {
+          "x": 512,
+          "y": 512,
+          "ms": 155,
+          "file": "frames/Duck-Special_8.png"
+        },
+        {
+          "x": 0,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_9.png"
+        },
+        {
+          "x": 64,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_10.png"
+        },
+        {
+          "x": 128,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_11.png"
+        },
+        {
+          "x": 192,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_12.png"
+        },
+        {
+          "x": 256,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_13.png"
+        },
+        {
+          "x": 320,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_14.png"
+        },
+        {
+          "x": 384,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_15.png"
+        },
+        {
+          "x": 448,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_16.png"
+        },
+        {
+          "x": 512,
+          "y": 576,
+          "ms": 60,
+          "file": "frames/Duck-Special_17.png"
+        },
+        {
+          "x": 0,
+          "y": 640,
+          "ms": 60,
+          "file": "frames/Duck-Special_18.png"
+        },
+        {
+          "x": 64,
+          "y": 640,
+          "ms": 60,
+          "file": "frames/Duck-Special_19.png"
+        },
+        {
+          "x": 128,
+          "y": 640,
+          "ms": 60,
+          "file": "frames/Duck-Special_20.png"
+        },
+        {
+          "x": 192,
+          "y": 640,
+          "ms": 60,
+          "file": "frames/Duck-Special_21.png"
+        },
+        {
+          "x": 256,
+          "y": 640,
+          "ms": 60,
+          "file": "frames/Duck-Special_22.png"
+        },
+        {
+          "x": 320,
+          "y": 640,
+          "ms": 60,
+          "file": "frames/Duck-Special_23.png"
+        },
+        {
+          "x": 384,
+          "y": 640,
+          "ms": 125,
+          "file": "frames/Duck-Special_24.png"
+        },
+        {
+          "x": 448,
+          "y": 640,
+          "ms": 120,
+          "file": "frames/Duck-Special_25.png"
+        },
+        {
+          "x": 512,
+          "y": 640,
+          "ms": 105,
+          "file": "frames/Duck-Special_26.png"
+        }
+      ]
+    }
+  },
+  "input": {
+    "tap": "attack",
+    "startMs": 120,
+    "windup": "strain",
+    "hold": "charge",
+    "turnFrameMs": [
+      90,
+      60,
+      40
+    ],
+    "release": "uppercut"
+  },
+  "events": {
+    "uppercut": {
+      "hitFrames": [
+        2,
+        3,
+        4
+      ],
+      "launchFrame": 3
+    },
+    "attack": {
+      "hitFrames": [
+        5,
+        6
+      ],
+      "impactFrame": 6
+    }
+  }
+}

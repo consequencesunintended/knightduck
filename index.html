@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last stand</title>
+<meta name="claude:search" content="A side-scrolling pixel art brawler in the browser: a little round knight with a giant hammer fights club-swinging mushroom brutes on a mossy forest ledge above a pool. Walk right through an endless procedurally generated forest where each area has its own mushroom guards with ruined arches, lanterns, trees assembled from root, trunk and crown pieces, floating ledges and waterfalls. Walk, jump, smash and ground pound. A sprite sheet of every animation is shown below the game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e1f1a;--ink:#eaf5e4;--edge:#4f8a52;--acc:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Press Start 2P",monospace;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px}
+h1{font-size:clamp(22px,5vw,40px);line-height:1.05;margin:8px 0 18px;color:var(--acc);text-shadow:4px 4px 0 #3a1a10;letter-spacing:1px}
+h2{font-size:14px;color:var(--acc);margin:40px 0 14px;font-weight:400}
+main{width:100%;max-width:1024px}
+.frame{background:#173a2c;border:6px solid var(--edge);box-shadow:0 0 0 6px #0a1610,0 14px 0 6px #06100b;padding:6px}
+canvas{display:block;width:100%}
+#c{aspect-ratio:16/9;background:#0f2a2a}
+#sheet{background:#13281f;border:4px solid #2c5a3c}
+.keys{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;margin:26px 0 8px;font-size:11px;color:#a8d0b0}
+kbd{font:inherit;color:var(--ink);background:#2c5a3c;border:2px solid var(--edge);border-bottom-width:4px;padding:3px 7px;margin-right:4px}
+.pad{display:none;gap:10px;margin-top:18px}
+.pad button{font:inherit;font-size:14px;color:var(--ink);background:#2c5a3c;border:4px solid var(--edge);min-height:64px;flex:1;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad button:active,.pad button.on{background:var(--edge)}
+.pad #bf{flex:1.6;color:#2a1608;background:var(--acc);border-color:#b8860b}
+.pad #bd{flex:1.1;color:#2a1608;background:#ff9a3c;border-color:#b85a0b}
+p.note{font-size:10px;color:#86ad90;line-height:1.8;margin:10px 0 0}
+@media (pointer:coarse){.pad{display:flex}.keys{display:none}}
+@media (prefers-reduced-motion:reduce){h1{text-shadow:none}}
+</style>
+</head>
+<body>
+<h1>Last stand</h1>
+<main>
+  <div class="frame"><canvas id="c" aria-label="Game screen"></canvas></div>
+  <div class="pad">
+    <button id="bl" aria-label="Move left">◀</button>
+    <button id="br" aria-label="Move right">▶</button>
+    <button id="bu" aria-label="Jump">▲</button>
+    <button id="bf" aria-label="Smash">SMASH</button>
+    <button id="bd" aria-label="Duck special">DUCK</button>
+  </div>
+  <div class="keys">
+    <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move</span>
+    <span><kbd>↑</kbd> or <kbd>W</kbd> jump</span>
+    <span><kbd>Space</kbd> or <kbd>J</kbd> smash</span>
+    <span>Smash in mid-air to ground pound</span>
+    <span>Hold <kbd>Space</kbd> to wind up and spin, release when charged for a power slam</span>
+    <span>Keep walking right, or clear an area for a heart</span>
+    <span>Jump onto floating ledges, then ground pound down</span>
+    <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
+    <span><kbd>Enter</kbd> start</span>
+  </div>
+  <h2>Character sheet</h2>
+  <canvas id="sheet" aria-label="Sprite sheet of every animation frame"></canvas>
+  <p class="note">The knight, the mushroom brutes and every tree, ruin, plant, ledge, waterfall and the backdrop come straight from your sheets. Some trees are built from your kit parts (roots, trunk pieces and crowns), so each one is different. Clear an area, then head right into the next part of the forest. The first cell of each row plays that animation live.</p>
+</main>
+<script>
+{
+const W=256,H=144,GY=101,SC=4;   // world size, ground line, canvas scale
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+cv.width=W*SC;cv.height=H*SC;
+
+// ================= helpers =================
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function rng(seed){let s=(seed*9301+49297)%233280||1;return()=>(s=(s*16807)%2147483647)/2147483647}
+
+// ================= art: sprite sheets and scene =================
+// where each image lives (see README.md for the folder layout)
+const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/knight-power.png',
+  'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
+  'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
+  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png'};
+
+// ---------- extra enemy types ----------
+// Any enemy drawn in the standard sheet layout (docs/ENEMY-GUIDE.md) plays here from one line:
+//   sheet   the 576x832 PNG: 64x64 cells, 9 columns, feet at (37, 58), facing left
+//   from    first area it can appear in (0 = the very first)
+//   chance  share of the brutes in an area that are this type
+//   hp, speed, scale (1 = Grimcap's size), tint (optional CSS filter to recolour)
+//   wounded:false / burn:false if the sheet leaves those rows empty (it then limps with walk, burns with death)
+const ENEMY_TYPES=[
+  // An example using Grimcap's own standard sheet, given a grey "ash" tint. Set enabled:true to try it.
+  {name:'ashcap',sheet:'assets/enemies/grimcap/grimcap-standard.png',enabled:false,from:1,chance:.3,hp:5,speed:14,scale:1.1,tint:'grayscale(.7) brightness(.9)'},
+].filter(t=>t.enabled);
+// where each animation starts in a standard sheet, and how many frames it has
+const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
+for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
+const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n];IMG[n]=im});
+// frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
+const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
+const MF=[[4,4,172,116,112.0,116],[210,4,171,116,112.4,116],[416,4,168,116,106.5,116],[622,4,167,116,107.3,116],[828,4,169,116,107.5,116],[1034,4,167,117,107.2,117],[1240,4,167,117,107.2,117],[1446,4,163,117,105.1,116],[4,169,164,117,105.3,116],[210,169,159,117,100.1,117],[416,169,165,117,105.0,117],[622,169,165,117,101.1,117],[828,169,162,117,101.5,116],[1034,169,166,117,104.1,117],[1240,169,166,157,105.2,149],[1446,169,169,157,108.0,151],[4,334,160,157,102.9,151],[210,334,160,157,112.3,151],[416,334,129,157,81.4,151],[622,334,188,157,129.8,151],[828,334,172,157,109.0,151],[1034,334,162,157,103.5,151],[1240,334,160,157,101.8,151],[1446,334,172,144,108.6,144],[4,499,163,144,102.0,144],[210,499,167,144,107.9,144],[416,499,171,144,107.6,144],[622,499,171,131,114.5,126],[828,499,175,131,124.0,126],[1034,499,148,131,100.7,126],[1240,499,174,131,123.3,127],[1446,499,198,131,105.2,126]];
+const HK=.18; // world units per sprite-sheet pixel (both characters)
+const A={idle:[0,1,2,3,4],walk:[5,6,7,8,9,10,11,12,13],smash:[15,16,17,18,19,20,21],jump:[23,24,25,26],hurt:[27,28],ko:[29,30,31]};
+const M={idle:[0,1,2,3,4],walk:[5,6,7,8,9,10,11,12,13],atk:[15,16,17,18,19,20,21]};
+// from your second mushroom sheet (64px cells): 0-8 knocked down, 9-17 crumbling to dust, 18-26 the sprout that fades away, 27-35 hit and recover
+const M2F=[[0,0,64,64,37.3,58],[64,0,64,64,37.3,58],[128,0,64,64,37.3,58],[192,0,64,64,37.3,58],[256,0,64,64,37.3,58],[320,0,64,64,37.3,58],[384,0,64,64,37.3,58],[448,0,64,64,37.3,58],[512,0,64,64,37.3,58],[0,64,64,64,37.3,58],[64,64,64,64,37.3,58],[128,64,64,64,37.3,58],[192,64,64,64,37.3,58],[256,64,64,64,37.3,58],[320,64,64,64,37.3,58],[384,64,64,64,37.3,58],[448,64,64,64,37.3,58],[512,64,64,64,37.3,58],[0,128,64,64,37.3,58],[64,128,64,64,37.3,58],[128,128,64,64,37.3,58],[192,128,64,64,37.3,58],[256,128,64,64,37.3,58],[320,128,64,64,37.3,58],[384,128,64,64,37.3,58],[448,128,64,64,37.3,58],[512,128,64,64,37.3,58],[0,192,64,64,37.3,58],[64,192,64,64,37.3,58],[128,192,64,64,37.3,58],[192,192,64,64,37.3,58],[256,192,64,64,37.3,58],[320,192,64,64,37.3,58],[384,192,64,64,37.3,58],[448,192,64,64,37.3,58],[512,192,64,64,37.3,58]];
+const HK2=HK*116/37; // its frames are about a third the size, scaled to match
+const HURT_T=.45,DIE_T=2.8;
+function dieFrame(t){return t<.5?(t/.1|0):t<.9?4:Math.min(26,5+((t-.9)*12|0))}
+const ART={};
+function tint(img,filter){const c=mk(img.width,img.height),g=c.getContext('2d');g.filter=filter;g.drawImage(img,0,0);return c}
+function whiteOf(img){const c=mk(img.width,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);return c}
+function mirrorPair(img){const c=mk(img.width*2,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.translate(img.width*2,0);g.scale(-1,1);g.drawImage(img,0,0);return c}
+function prepArt(){
+  ART.k=IMG['knight.png'];ART.kW=whiteOf(ART.k);ART.kp=IMG['kpow.png'];ART.dk=IMG['Duck-Special.png'];ART.df=IMG['Duck-Fire.png'];ART.burn=IMG['Grimcap-Burn.png'];
+  ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
+  ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
+  for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
+  ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
+  ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];
+  ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
+  {const g0=ART.ground,c=mk(g0.width,LTOP.ground+1),gg=c.getContext('2d');gg.drawImage(g0,0,0);ART.tufts=c} // just the grass tufts along the top of the ledge
+}
+function spr(g,atlas,F,i,x,y,flip,k){const f=F[i];g.save();g.translate(x,y);g.scale(flip*k,k);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(atlas,f[0],f[1],f[2],f[3],-f[4],-f[5],f[2],f[3]);g.restore()}
+
+// ================= level pieces: cut from your tile, prop and item sheets =================
+const LV={"oak":[0,0,239,240],"shtree":[241,0,206,240],"willow":[449,0,238,240],"apple":[689,0,220,240],"arch":[0,242,228,238],"forge":[230,242,234,238],"baseA":[466,242,229,130],"trunkA":[697,242,46,129],"trunkB":[745,242,52,129],"baseB":[799,242,212,128],"fallL":[0,482,150,126],"rockfill":[152,482,740,125],"fallM":[894,482,87,124],"fallS":[0,610,52,122],"crownWillow":[54,610,174,120],"crownShroom":[230,610,170,117],"crownApple":[402,610,194,113],"crownOak":[598,610,188,112],"ground":[0,734,706,111],"lamp":[708,734,82,102],"ruin":[792,734,98,96],"vines":[892,734,95,90],"rockA":[0,847,132,88],"bushhang":[134,847,114,88],"water":[250,847,373,84],"bigshroom":[625,847,106,84],"berry":[733,847,106,84],"fern2":[841,847,114,84],"moss":[0,937,105,83],"sign":[107,937,86,82],"shbranch":[195,937,104,82],"tallgrass":[301,937,89,80],"fern":[392,937,110,80],"bush2":[504,937,118,80],"boulder":[624,937,106,79],"branch":[732,937,114,78],"buttercup":[848,937,82,76],"toads":[0,1022,108,76],"bush":[110,1022,110,76],"daisy":[222,1022,74,74],"bluebell":[298,1022,86,74],"rockB":[386,1022,202,73],"stone":[590,1022,184,69],"chant":[776,1022,94,69],"stump":[872,1022,111,69],"log":[0,1100,181,68],"rocks":[183,1100,100,59],"grass":[285,1100,96,49]}; // [x, y, w, h] in level.png
+const LTOP={"rockA":6,"rockB":6,"log":5,"stone":4,"ground":8,"baseA":[101,135],"baseB":[90,124],"crownOak":[83,107,110],"crownWillow":[82,102,115],"crownApple":[86,108,111],"crownShroom":[72,96,115],"trunkA":[4,40],"trunkB":[3,47]}; // platforms: rows from top to the surface; tree parts: the trunk's left and right edge where they join (and, for crowns, which row)
+const PS=.27,TS=.25,FS=.21,IS=.22; // world units per atlas pixel: big props, ground and platforms, waterfalls, small items
+const GTOP=GY-LTOP.ground*.25; // top of the mossy ground strip: its solid moss line sits exactly on GY, the tufts poke up around the feet
+const WTOP=121;             // surface of the water below the ledge
+// animated items: 12-frame strips from your animation sheet, [y, frame width, frame height] in anim.png
+const AN={"grass":[0,29,19],"tallgrass":[21,28,27],"fern":[50,41,33],"daisy":[85,22,24],"bluebell":[111,27,26],"toads":[139,31,30],"bigshroom":[171,33,35],"chant":[208,26,28],"vines":[238,58,59],"lamp":[299,73,71],"fire":[372,34,38],"glow":[412,72,62]};
+const AFPS={fire:12,lamp:8,glow:7};
+// draw frame t of strip n with its bottom-centre (or top-centre when hang) at (x, y), scaled by k
+function anim(n,x,y,k,t,flip,hang){const [sy,w,h]=AN[n],f=((t|0)%12+12)%12;cx.save();cx.translate(x,y);if(flip)cx.scale(-1,1);
+  cx.drawImage(ART.an,f*w,sy,w,h,-w*k/2,hang?0:-h*k,w*k,h*k);cx.restore()}
+// a scene item: animated if the sheet has it (matched to the static piece's height), otherwise the still piece
+function item(q,y,k,hang){
+  const b=LV[q.n],x=q.x-S.cam;
+  if(!AN[q.n])return blit(q.n,x,y,k,q.flip,hang);
+  const [,,h]=AN[q.n],kk=b[3]*k/h*(q.n==='lamp'?1.25:1),ph=(q.x*.37)%12;
+  anim(q.n,x+b[2]*k/2,y,kk,S.clock*(AFPS[q.n]||6)+ph,q.flip,hang);
+}
+// lights and fire on props that have them: [x, y] in the prop's atlas pixels
+const LIGHTS={arch:[[193,121,'glow']],forge:[[215,165,'glow'],[127,141,'glow'],[57,209,'fire']]};
+function propLights(q){const L=LIGHTS[q.n];if(!L)return;const b=LV[q.n],top=GY+3-b[3]*PS;
+  for(const [px,py,n] of L){const x=q.x-S.cam+px*PS,y=top+py*PS;
+    if(n==='fire')anim('fire',x,y,.2,S.clock*12+px,0);
+    else{cx.save();cx.globalAlpha=.85;anim('glow',x,y+AN.glow[2]*.17,.34,S.clock*7+px*.1,0);cx.restore()}}}
+function piece(n){const b=LV[n],c=mk(b[2],b[3]);c.getContext('2d').drawImage(IMG['level.png'],b[0],b[1],b[2],b[3],0,0,b[2],b[3]);return c}
+// draw a piece with its bottom-left corner at (x, y); hang=true puts its top edge at y instead
+function blit(n,x,y,k,flip,hang){const b=LV[n],w=b[2]*k,h=b[3]*k;cx.save();cx.translate(Math.round(x*4)/4+(flip?w:0),hang?y:y-h);if(flip)cx.scale(-1,1);
+  cx.drawImage(ART.lv,b[0],b[1],b[2],b[3],0,0,w,h);cx.restore()}
+const BIG=['oak','shtree','willow','apple','arch'],
+  SMALL=['grass','tallgrass','fern','daisy','bluebell','buttercup','toads','bigshroom','chant','berry','bush','fern2','rocks','boulder','stump','ruin'],
+  FRONT=['grass','tallgrass','fern','daisy','bluebell','buttercup','fern2'],
+  HANG=['moss','vines','bushhang','branch','shbranch'];
+
+// draw piece n so its source point (sx, sy) lands on (ax, ay); flip mirrors it around that point; rows limits the height drawn
+function part(n,ax,ay,sx,sy,k,flip,rows){const b=LV[n],h=rows||b[3];cx.save();cx.translate(ax,ay);if(flip)cx.scale(-1,1);
+  cx.drawImage(ART.lv,b[0],b[1],b[2],h,-sx*k,-sy*k,b[2]*k,h*k);cx.restore()}
+// a tree assembled from your kit: root base, stacked trunk pieces, crown, each scaled so the trunk is one width all the way up
+const TW=9;
+function kitTree(t,x){
+  const [b0,b1]=LTOP[t.b],kb=TW/(b1-b0),bh=LV[t.b][3];
+  const base=GY+3-bh*kb+3*kb;            // where the base's trunk stub ends
+  const [t0,t1]=LTOP[t.t],kt=TW/(t1-t0),th=LV[t.t][3];
+  let y=base+1,left=t.len;
+  while(left>0){const rows=Math.min(th,left/kt);part(t.t,x,y-rows*kt,(t0+t1)/2,0,kt,t.ft,rows);y-=rows*kt-.5;left-=rows*kt}
+  part(t.b,x,GY+3,(b0+b1)/2,bh,kb,t.fb);
+  const [c0,c1,cr]=LTOP[t.c],kc=TW/(c1-c0);
+  part(t.c,x,y+1,(c0+c1)/2,cr,kc,t.fc);
+}
+
+// each area is laid out from its number, so it is the same every time you pass through
+const AREAS=new Map();
+function area(i){
+  if(AREAS.has(i))return AREAS.get(i);
+  const r=rng(i*131+17),X=i*W,pick=a=>a[Math.floor(r()*a.length)],big=[],small=[],front=[],hang=[],plats=[],falls=[];
+  if(i===0){big.push({n:'arch',x:X+12},{n:'shtree',x:X+178})}
+  else{
+    const n=2+(r()<.45?1:0),slot=W/n,pool=i%3===2?[...BIG,'forge']:BIG;let prev='';
+    for(let k=0;k<n;k++){
+      if(r()<.55){big.push({kit:{b:pick(['baseA','baseB']),t:pick(['trunkA','trunkB']),c:pick(['crownOak','crownWillow','crownApple','crownShroom']),
+        len:4+r()*30,fb:r()<.5,ft:r()<.5,fc:r()<.5},x:X+k*slot+slot*(.3+r()*.4)});prev='';continue}
+      let p=pick(pool);if(p===prev)p=pick(pool);prev=p;const w=LV[p][2]*PS;
+      big.push({n:p,x:X+k*slot+r()*Math.max(0,slot-w*.75)-w*.12,flip:p!=='forge'&&p!=='arch'&&r()<.5})}
+  }
+  if(i>0)small.push({n:'sign',x:X+4});
+  if(r()<.4)small.push({n:'lamp',x:X+30+r()*(W-60),flip:r()<.5});
+  for(let k=0;k<8;k++)small.push({n:pick(SMALL),x:X+r()*(W-12),flip:r()<.5});
+  small.sort((a,b)=>LV[b.n][3]-LV[a.n][3]); // tall ones behind short ones
+  for(let k=0;k<3;k++)front.push({n:pick(FRONT),x:X+r()*(W-14),flip:r()<.5});
+  for(let k=0;k<3;k++)hang.push({n:pick(HANG),x:X+k*W/3+r()*W/3-14,y:-4-r()*5,flip:r()<.5});
+  if(i>0&&r()<.8){const t=pick(['rockA','rockB','log','stone']),w=LV[t][2]*TS;
+    plats.push({n:t,x:X+36+r()*(W-72-w),w,y:GY-29})}
+  const solid=i>0&&r()<.35; // some areas have solid rock under the ledge instead of the pool
+  const nf=i===0?1:solid?0:Math.floor(r()*3);
+  for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+118:X+16+k*120+r()*80});
+  const a={big,small,front,hang,plats,falls,solid};AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
+}
+function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);return out}
+// a waterfall: the lip and the splash stay put, the column between them streams downward
+function waterfall(f,x){
+  const b=LV[f.n],k=FS,h=b[3]*k,w=b[2]*k,y0=133-h,lip=Math.round(b[3]*.16),spl=Math.round(b[3]*.36),mid=b[3]-lip-spl,off=(S.clock*55)%mid;
+  cx.save();cx.beginPath();cx.rect(x,y0+lip*k,w,mid*k+.3);cx.clip();
+  for(let s=-1;s<=0;s++)cx.drawImage(ART.lv,b[0],b[1]+lip,b[2],mid,x,y0+(lip+off+s*mid)*k,w,mid*k);
+  cx.restore();
+  cx.drawImage(ART.lv,b[0],b[1],b[2],lip,x,y0,w,lip*k);
+  cx.drawImage(ART.lv,b[0],b[1]+lip+mid,b[2],spl,x,y0+(lip+mid)*k,w,spl*k);
+}
+// ================= state =================
+let best=0;try{best=+localStorage.getItem('laststand-best')||0}catch(e){}
+let S;
+function fresh(mode){return{v:10,mode,score:0,hp:3,ducks:0,duckReady:0,clock:0,shake:0,cam:0,sec:0,spawned:{},left:{},
+  p:{x:70,y:0,vy:0,on:0,land:0,face:1,inv:0,atk:-1,pound:0,impact:0,walk:0,dead:0,dust:0,kb:0},zs:[],parts:[],pops:[]}}
+const keys={};let jb=0,ab=0;
+let ac;
+function snd(f,d,type,vol,slide){
+  try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+const DUST=['#b7d86a','#8fcb3c','#7a5a3a'],SPARK=['#fff2b0','#ffd23a','#f2b524'],SPORE=['#d8402c','#f7e8c8','#5a3a6a','#8fcb3c'];
+function burst(x,y,n,cols,sp,up){for(let i=0;i<n;i++)S.parts.push({x,y,vx:(Math.random()-.5)*sp,vy:-Math.random()*sp*(up||.8),l:.35+Math.random()*.5,c:cols[i%cols.length]})}
+function pop(x,y,s,c){S.pops.push({x,y,s,c,t:0})}
+function start(){S=fresh('play');snd(440,.15,'square',.05,880)}
+
+// ---------- the knight ----------
+const ATK=[.04,.09,.15,.21,.26,.36,.46],HIT=4;
+// power attack, from your charge and release sheets: holding plays the wind-up (0-3) then the spin (4-11) as it charges; release is the leap and slam (12-19)
+const PF=[[0,0,212,198,141.0,193.0],[214,0,236,198,131.5,191.0],[452,0,243,198,147.5,183.0],[697,0,224,198,128.9,182.0],[923,0,253,191,157.6,181.0],[1178,0,218,191,124.5,181.0],[0,200,171,191,88.4,180.0],[173,200,250,191,99.2,183.0],[425,200,247,195,100.8,188.0],[674,200,232,195,102.8,186.0],[908,200,173,195,68.4,184.0],[1083,200,241,195,139.4,189.0],[0,397,277,268,124.6,260.0],[279,397,288,268,195.7,259.0],[569,397,295,268,185.4,256.0],[866,397,269,268,155.1,259.0],[1137,397,207,310,129.1,304.0],[0,709,270,310,162.0,304.0],[272,709,291,310,205.0,304.0],[565,709,268,310,175.9,304.0]];
+// ---------- the duck special (from your Wildfire zip) ----------
+// timings in ms and the beak position for each fire frame, straight from Special.json
+const DUCK={"knightMs":[120,110,110,105,90,120,110,125,155,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,125,120,105],"burnMs":[70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,85,85,85,85,85,85,85,85,85,100,100,100,100,100,100,100,100,100,100,100],"fireAt":1045,"hitAt":1225,"fire":{"frames":15,"ms":60,"mouth":[[36,25],[35,25],[36,25],[39,28],[39,28],[36,25],[35,25],[36,25],[39,28],[39,28],[36,25],[35,25],[36,25],[39,28],[39,28]]}};
+const DUCK_NEED=3;            // charged power attacks needed to earn the duck
+const HKD=HK*117/39;          // the special's 64px cells, scaled to the knight's size
+const DUCK_END=DUCK.knightMs.reduce((a,b)=>a+b,0)/1000;
+const FIRE_END=(DUCK.fireAt+DUCK.fire.frames*DUCK.fire.ms)/1000;
+const BURN_END=DUCK.burnMs.reduce((a,b)=>a+b,0)/1000;
+function msFrame(t,arr){t*=1000;if(t<0)return -1;for(let i=0;i<arr.length;i++){if(t<arr[i])return i;t-=arr[i]}return arr.length-1}
+const PSC=.62;                 // those sheets are drawn bigger than the main one
+const TAP=.2,WIND=.35,FULL=1.1; // hold longer than TAP to start charging; wind up for WIND, then spin; FULL is a complete charge
+const REL=.1,PW_END=8*REL,SLAM_T=6*REL;
+function pframe(){
+  const p=S.p;
+  if(S.mode==='over')return A.ko[Math.min(2,p.dead/.3|0)];
+  if(p.inv>1.05)return A.hurt[p.inv>1.2?0:1];
+  if(p.duck>=0)return 300+msFrame(p.duck,DUCK.knightMs);
+  if(p.pw>=0)return 200+12+Math.min(7,p.pw/REL|0);
+  if(p.chg>TAP){const t=p.chg-TAP;return 200+(t<WIND?Math.min(3,t/WIND*4|0):4+((t-WIND)*(p.chg>=FULL?20:14)|0)%8)}
+  if(p.pound)return A.smash[3];
+  if(p.impact>0)return A.smash[5];
+  if(p.atk>=0)return A.smash[ATK.findIndex(t=>p.atk<t)];
+  if(p.y>0&&!p.on)return A.jump[p.vy>0?1:2];
+  if(p.land>0)return A.jump[3];
+  if(p.walk)return A.walk[(p.walk|0)%9];
+  return A.idle[(S.clock*5|0)%5];
+}
+function hitZone(x0,x1,dmg,kb){
+  let n=0;
+  for(const z of S.zs){if(z.st==='ko'||z.x<Math.min(x0,x1)-6||z.x>Math.max(x0,x1)+6)continue;
+    n++;z.hp-=dmg;z.hit=.12;z.kb=(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
+    burst(z.x,GY-12,8,SPORE,80);
+    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.kind?20:10;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
+    else{z.st='hurt';z.t=0}}
+  return n;
+}
+function slam(){
+  const p=S.p,x=p.x+p.face*20;
+  const n=p.y<14?hitZone(p.x+p.face*2,p.x+p.face*27,2,110):0;
+  burst(x,GY-1-p.y,12,DUST,60,.5);burst(x,GY-3-p.y,10,SPARK,90);
+  S.shake=n?5:3;pop(x,GY-28-p.y,n?'BONK!':'bonk',n?'#ffd23a':'#eaf5e4');
+  snd(n?110:150,.18,'square',.08,40);if(n)snd(60,.3,'triangle',.1,30);
+}
+function pound(){
+  const p=S.p,n=hitZone(p.x-36,p.x+36,3,170);
+  for(let i=-1;i<=1;i+=2)for(let k=0;k<10;k++)S.parts.push({x:p.x+i*(4+k*3.5),y:GY-1,vx:i*(60+k*14),vy:-40-Math.random()*60,l:.45,c:DUST[k%3]});
+  burst(p.x+p.face*18,GY-4,16,SPARK,130);
+  S.shake=9;pop(p.x,GY-44,'KA-BONK!','#ffd23a');
+  snd(55,.5,'sawtooth',.12,25);snd(140,.2,'square',.06,40);
+}
+function updDuck(dt){
+  const p=S.p,was=p.duck;p.duck+=dt;
+  const fa=DUCK.fireAt/1000;
+  if(was<fa&&p.duck>=fa){snd(90,.9,'sawtooth',.09,240);snd(300,.9,'square',.03,120);S.shake=4}
+  if(p.duck>=fa&&p.duck<FIRE_END-.1)S.shake=Math.max(S.shake,1.5);
+  // from the moment the flame reaches out, anything in its path catches fire
+  if(p.duck>=DUCK.hitAt/1000&&p.duck<FIRE_END-.12)for(const z of S.zs){const rel=(z.x-p.x)*p.face;
+    if(z.st!=='ko'&&rel>-4&&rel<70&&(z.y||0)<26){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
+      if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
+  if(p.duck>=DUCK_END)p.duck=-1;
+}
+function hurtKnight(from){
+  const p=S.p;if(p.inv>0||S.mode!=='play'||p.duck>=0)return;
+  S.hp--;p.inv=1.3;p.atk=-1;p.pound=0;if(p.chg>TAP||p.pw>=0)pop(p.x,GY-40,'charge lost','#ff8a8a');p.chg=0;p.pw=-1;p.kb=(p.x>from?1:-1)*90;S.shake=6;
+  burst(p.x,GY-14,12,['#c2202a','#ff6b6b','#eaf5e4'],80);snd(70,.35,'sawtooth',.08,40);
+  if(S.hp<=0){S.mode='over';p.dead=0;p.impact=0;if(S.score>best){best=S.score;try{localStorage.setItem('laststand-best',best)}catch(e){}}}
+}
+
+// ---------- mushroom brutes ----------
+const MATK=[.14,.42,.56,.64,.7,.84,1.0],MHIT=4,REACH=16;
+// each area places its own brutes when it first comes into view; they guard that area and never leave it
+function spawnArea(i){
+  S.spawned[i]=1;const r=rng(i*977+5),n=i===0?2:Math.min(5,2+Math.floor(i/2)),lo=i*W+12,hi=(i+1)*W-12,from=i===0?130:lo+30;
+  S.left[i]=n;
+  for(let k=0;k<n;k++){const scout=i>0&&Math.random()<Math.min(.45,.15+i*.08),x=from+(k+.5)*(hi-from)/n+(r()-.5)*20;
+    const z={x,home:i,lo,hi,tx:x,pause:Math.random()*2,al:0,face:Math.random()<.5?1:-1,st:'walk',t:0,wt:Math.random()*9,hp:scout?2:4,kind:scout?1:0,
+      sp:scout?30:16+Math.min(10,i*1.5),hit:0,kb:0,cd:.4+Math.random()*.6,seed:Math.random()*5};
+    for(const t of ENEMY_TYPES)if(i>=t.from&&Math.random()<t.chance){z.type=t.name;z.kind=0;z.hp=t.hp;z.sp=t.speed+Math.min(8,i);break}
+    S.zs.push(z)}
+}
+// frame in a standard sheet for the same moment
+function stdFrame(z){
+  const at=(n,k)=>STD[n][0]+Math.max(0,Math.min(STD[n][1]-1,k));
+  const T=ENEMY_TYPES.find(t=>t.name===z.type);
+  if(z.st==='ko'&&z.burn&&T.burn!==false)return at('burn',msFrame(z.t,DUCK.burnMs));
+  if(z.st==='ko')return at('death',dieFrame(z.t));
+  if(z.st==='hurt')return at('injured',z.t/HURT_T*9|0);
+  if(z.st==='jump')return at('jump',!z.air?0:z.vy>0?1:2);
+  if(z.land>0||(z.y>0&&z.st==='walk'))return at('jump',z.y>0?2:3);
+  if(z.st==='atk')return at('attack',1+Math.max(0,MATK.findIndex(t=>z.t<t)));
+  if(z.moving)return at(z.hp<=1&&T.wounded!==false?'wounded':'walk',(z.wt|0)%9); // one hit left: it limps
+  return at('idle',(S.clock*5+z.seed|0)%5);
+}
+function mframe(z){
+  if(z.type)return 1000+stdFrame(z);
+  if(z.st==='ko'&&z.burn)return 400+msFrame(z.t,DUCK.burnMs);
+  if(z.st==='ko')return 100+dieFrame(z.t);
+  if(z.st==='hurt')return 100+27+Math.min(8,z.t/HURT_T*9|0);
+  if(z.st==='jump')return !z.air?23:z.vy>0?24:25;
+  if(z.land>0||(z.y>0&&z.st==='walk'))return z.y>0?25:26;
+  if(z.st==='atk'){const sc=z.kind?.75:1;return M.atk[Math.max(0,MATK.findIndex(t=>z.t<t*sc))]}
+  if(z.moving)return M.walk[(z.wt|0)%9];
+  return M.idle[(S.clock*5+z.seed|0)%5];
+}
+function updZ(z,dt){
+  const p=S.p;z.hit=Math.max(0,z.hit-dt);z.t+=dt;z.moving=0;z.y=z.y||0;z.vy=z.vy||0;z.land=Math.max(0,(z.land||0)-dt);
+  if(z.kb){z.x+=z.kb*dt;z.kb*=.86;if(Math.abs(z.kb)<2)z.kb=0}
+  // airborne: gravity in every state, so a brute hit mid-jump still falls back down
+  if(z.y>0||z.vy>0){z.vy-=420*dt;z.y+=z.vy*dt;if(z.st==='jump')z.x=Math.max(z.lo,Math.min(z.hi,z.x+z.vx*dt));
+    // a jumping brute hurts you if it crashes into you in the air
+    if(z.st==='jump'&&Math.abs(p.x-z.x)<11&&Math.abs(p.y-z.y)<16&&p.y>2)hurtKnight(z.x);
+    if(z.y<=0){z.y=0;z.vy=0;
+      if(z.st==='jump'){z.st='walk';z.land=.16;z.cd=z.kind?.7:1.2;burst(z.x,GY-1,8,DUST,60,.5);S.shake=Math.max(S.shake,2);snd(70,.12,'square',.05,40);
+        if(z.leap&&p.y<8&&Math.abs(p.x-z.x)<REACH)hurtKnight(z.x)}}}
+  if(z.st==='ko'){if(z.t>(z.burn?BURN_END+.1:DIE_T))z.dead=1;return}
+  if(z.st==='hurt'){if(z.t>HURT_T){z.st='walk';z.cd=.35}return}
+  const dx=p.x-z.x;
+  if(z.st==='jump'){if(z.t>=.15&&!z.air){z.air=1;z.vy=z.jv;z.y=.01;snd(260,.1,'square',.03,520)}return} // crouch, then spring
+  if(z.st==='atk'){
+    const sc=z.kind?.75:1,was=z.t-dt;
+    if(was<MATK[MHIT]*sc&&z.t>=MATK[MHIT]*sc){
+      burst(z.x+z.face*18,GY-2,6,SPARK,70);snd(130,.12,'square',.05,60);
+      const rel=(p.x-z.x)*z.face;if(rel>-2&&rel<REACH+8&&p.y<14)hurtKnight(z.x);
+    }
+    if(z.t>=MATK[6]*sc){z.st='walk';z.cd=z.kind?.6:1.1}
+    return;
+  }
+  z.cd-=dt;
+  // alert only while you are inside their area and close by; otherwise they amble about their patch
+  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<(z.kind?90:70);
+  if(alert&&!z.al)pop(z.x,GY-32,'!','#ffd23a');z.al=alert;
+  if(alert&&z.land<=0&&z.cd<=0&&z.y<=0){
+    // you're up on a ledge or jumping over it: spring up at you
+    if(p.y>12&&Math.abs(dx)<28){z.face=dx>0?1:-1;z.st='jump';z.t=0;z.air=0;z.leap=0;z.jv=165;z.vx=Math.max(-40,Math.min(40,dx*1.6));return}
+    // from a few steps away: now and then leap in and slam down on you
+    if(p.y<8&&Math.abs(dx)>26&&Math.abs(dx)<55&&Math.random()<dt*(z.kind?1.4:.8)){z.face=dx>0?1:-1;z.st='jump';z.t=0;z.air=0;z.leap=1;z.jv=115;z.vx=z.face*(Math.abs(dx)-12)/(2*115/420);return}
+  }
+  if(alert){z.face=dx>0?1:-1;
+    if(Math.abs(dx)>REACH-2){const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*z.sp*dt));if(nx!==z.x){z.x=nx;z.wt+=dt*z.sp*.6;z.moving=1}}
+    else if(z.cd<=0){z.st='atk';z.t=0;snd(600,.08,'square',.03,900)}}
+  else if((z.pause-=dt)<=0){const d=z.tx-z.x;
+    if(Math.abs(d)<2){z.tx=z.lo+Math.random()*(z.hi-z.lo);z.pause=1+Math.random()*2.5}
+    else{z.face=d>0?1:-1;z.x+=z.face*z.sp*.45*dt;z.wt+=dt*z.sp*.3;z.moving=1}}
+  z.x=Math.max(z.lo-20,Math.min(z.hi+20,z.x));
+}
+
+function update(dt){
+  const p=S.p;
+  S.clock+=dt;S.shake=Math.max(0,S.shake-dt*30);
+  S.parts.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=220*dt;if(q.y>GY+1){q.y=GY+1;q.vx*=.5;q.vy=0}q.l-=dt});
+  S.parts=S.parts.filter(q=>q.l>0);
+  S.pops.forEach(q=>q.t+=dt);S.pops=S.pops.filter(q=>q.t<1.1);
+  if(S.mode==='over'){p.dead+=dt;S.zs.forEach(z=>updZ(z,dt));return}
+  if(S.mode!=='play')return;
+  // knight
+  if(p.pw===undefined)p.pw=-1;p.chg=p.chg||0;
+  const mv=(keys.r?1:0)-(keys.l?1:0),busy=p.atk>=0||p.impact>0||p.inv>1.05||p.pw>=0||p.chg>TAP||p.duck>=0;
+  if(p.duck===undefined)p.duck=-1;
+  if(duckKey&&S.duckReady&&!busy&&(p.y<=0||p.on)){S.duckReady=0;p.duck=0;p.walk=0;snd(700,.1,'square',.04,1100)}
+  duckKey=0;
+  if(p.duck>=0)updDuck(dt);
+  if(mv&&!busy){p.face=mv;p.x+=mv*40*dt;p.walk+=dt*13;
+    if((p.y<=0||p.on)&&(p.dust-=dt)<0){p.dust=.12;burst(p.x-p.face*4,GY-1-p.y,2,DUST,30,.4)}}
+  else p.walk=0;
+  if(p.kb){p.x+=p.kb*dt;p.kb*=.85;if(Math.abs(p.kb)<2)p.kb=0}
+  jb-=dt;ab-=dt;p.impact=Math.max(0,p.impact-dt);
+  if((keys.u||jb>0)&&(p.y<=0||p.on)&&p.land<=0&&(!busy||p.atk>ATK[HIT+1])){jb=0;p.atk=-1;p.vy=168;p.on=0;p.y+=.01;snd(220,.12,'square',.035,520);burst(p.x,GY-p.y,5,DUST,40)}
+  if(ab>0&&!busy&&!p.pound){ab=0;
+    if(p.y>6){p.pound=1;p.on=0;p.vy=p.vy>0?-60:p.vy;snd(500,.15,'square',.04,900)}
+    else if(p.y<=0||p.on)p.chg=.001;} // on the ground the swing waits for release: a tap smashes, a hold charges
+  // holding SMASH: charge up; letting go fires a normal smash, or the power attack when fully charged
+  if(p.chg>0){
+    if(keys.f&&S.mode==='play'){const was=p.chg;p.chg+=dt;
+      if(p.chg>TAP+WIND&&((was*12|0)!==(p.chg*12|0)))burst(p.x+(Math.random()-.5)*26,GY-1-p.y,2,DUST,50,.5);
+      if(was<FULL&&p.chg>=FULL){snd(880,.15,'square',.05,1320);pop(p.x,GY-38,'CHARGED!','#ffd23a')}
+      if(p.chg>TAP&&Math.random()<dt*(p.chg>=FULL?40:12))S.parts.push({x:p.x+(Math.random()-.5)*20,y:GY-p.y-Math.random()*6,vx:(Math.random()-.5)*20,vy:-30-Math.random()*40,l:.5,c:p.chg>=FULL?SPARK[Math.random()*3|0]:'#9fe8ff'})}
+    else{const c=p.chg;p.chg=0;
+      if(c>=FULL){p.pw=0;snd(200,.4,'sawtooth',.05,600)}
+      else{p.atk=0;snd(300,.1,'triangle',.04,120)}}}
+  if(p.pw>=0){const was=p.pw;p.pw+=dt;
+    // the leap carries you forward
+    if(p.pw>2*REL&&p.pw<SLAM_T)p.x+=p.face*55*dt;
+    // the slam: everything in front of you, and close behind, is knocked out
+    if(was<SLAM_T&&p.pw>=SLAM_T){const n=hitZone(p.x-p.face*26,p.x+p.face*46,99,190);
+      // only a slam that lands on a brute counts toward the duck
+      if(n&&!S.duckReady){if(++S.ducks>=DUCK_NEED){S.ducks=0;S.duckReady=1;pop(p.x,GY-60,'DUCK READY!','#ffd23a');snd(990,.12,'square',.05,1480);snd(1320,.2,'square',.05,1760)}else pop(p.x,GY-60,'DUCK '+S.ducks+'/'+DUCK_NEED,'#ffe9a8')}
+      for(let i=-1;i<=1;i+=2)for(let k=0;k<14;k++)S.parts.push({x:p.x+p.face*20+i*(4+k*3),y:GY-1,vx:i*(70+k*16),vy:-50-Math.random()*70,l:.55,c:DUST[k%3]});
+      burst(p.x+p.face*24,GY-6,26,SPARK,170);S.shake=12;pop(p.x+p.face*20,GY-48,'MEGA BONK!','#ffd23a');snd(45,.7,'sawtooth',.14,20);snd(120,.3,'square',.08,30)}
+    if(p.pw>=PW_END)p.pw=-1}
+  if(p.atk>=0){const was=p.atk;p.atk+=dt;if(was<ATK[HIT]&&p.atk>=ATK[HIT])slam();if(p.atk>=ATK[6])p.atk=-1}
+  p.land=Math.max(0,p.land-dt);
+  // floating platforms: land on them from above, walk off the end to drop; a ground pound smashes straight through
+  const plats=nearPlats(),over=q=>p.x>q.x+3&&p.x<q.x+q.w-3;
+  if(p.on&&!plats.some(q=>over(q)&&Math.abs(GY-q.y-p.y)<.5)){p.on=0;p.vy=0}
+  if(p.y>0&&!p.on){const was=p.y;p.vy-=(p.pound?1200:420)*dt;p.y+=p.vy*dt;
+    if(p.vy<0&&!p.pound)for(const q of plats){const h=GY-q.y;if(over(q)&&was>=h-.01&&p.y<=h){p.y=h;p.vy=0;p.on=1;p.land=.1;burst(p.x,q.y,6,DUST,50);snd(80,.08,'square',.03,50)}}
+    if(p.y<=0){p.y=0;p.vy=0;p.land=.1;burst(p.x,GY,6,DUST,50);if(p.pound){p.pound=0;p.land=0;p.impact=.25;pound()}else snd(80,.08,'square',.03,50)}}
+  p.inv=Math.max(0,p.inv-dt);
+  // camera and areas
+  // the camera simply follows you; the forest goes on as far as you walk
+  p.x=Math.max(10,p.x);S.cam=Math.max(0,p.x-W*.4);
+  const ns=Math.floor(p.x/W);if(ns>S.sec){S.sec=ns;pop(S.cam+W/2,40,'AREA '+(ns+1),'#ffd23a')}
+  for(let i=Math.floor(S.cam/W);i<=Math.floor((S.cam+W+40)/W);i++)if(!S.spawned[i])spawnArea(i);
+  S.zs=S.zs.filter(z=>z.hi>S.cam-W*1.5); // brutes left far behind are gone
+  S.zs.forEach(z=>updZ(z,dt));
+  // keep brutes from stacking on top of each other
+  for(const a of S.zs)for(const b of S.zs)if(a!==b&&a.st!=='ko'&&b.st!=='ko'&&Math.abs(a.x-b.x)<11){const s=a.x<b.x?-1:1;a.x+=s*12*dt}
+  S.zs=S.zs.filter(z=>!z.dead);
+}
+
+// ================= draw =================
+function txt(g,s,x,y,c,size,align){
+  g.font=(size||8)+'px "Press Start 2P",monospace';g.textAlign=align||'left';g.textBaseline='top';
+  g.fillStyle='#0b1d16';g.fillText(s,x+Math.max(.5,size/8),y+Math.max(.5,size/8));g.fillStyle=c;g.fillText(s,x,y);
+}
+function heart(x,y,on){cx.fillStyle=on?'#e8343f':'#1f3a30';
+  [[1,0,2,1],[4,0,2,1],[0,1,7,2],[1,3,5,1],[2,4,3,1],[3,5,1,1]].forEach(([a,b,w,h])=>cx.fillRect(x+a,y+b,w,h))}
+function tiled(img,par,y,w,h){const off=((S.cam*par)%w+w)%w;for(let x=-off;x<W;x+=w)cx.drawImage(img,x,y,w+.3,h)}
+const FLIES=Array.from({length:28},(_,i)=>({x:i*14.7%400,y:24+((i*37)%60),ph:i*1.7}));
+const hash=k=>{const s=Math.sin(k*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+function drawWorld(){
+  cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  // your painted backdrop: sky, swirls, towers and misty forest (slow)
+  tiled(ART.far,.2,0,ART.far.width*H/ART.far.height,H);
+  // fireflies
+  for(const f of FLIES){const x=((f.x-S.cam*.6)%400+400)%400-72,y=f.y+Math.sin(S.clock*1.3+f.ph)*3,a=.55+.45*Math.sin(S.clock*3+f.ph);
+    cx.fillStyle=`rgba(255,236,120,${.25*a})`;cx.fillRect(x-1,y-1,2.5,2.5);cx.fillStyle=`rgba(255,250,190,${a})`;cx.fillRect(x,y,.75,.75)}
+  // this area's trees, ruins and plants, then the mossy ledge, the pool and the waterfalls
+  const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1)];if(a0>0)as.unshift(area(a0-1));
+  for(const a of as)for(const q of a.big)q.kit?kitTree(q.kit,q.x-S.cam):(blit(q.n,q.x-S.cam,GY+3,PS,q.flip),propLights(q));
+  for(const a of as)for(const q of a.small)item(q,GY+2,IS);
+  tiled(ART.water,1,WTOP,ART.water.width*.3,ART.water.height*.3);
+  for(let i=Math.max(0,a0-1);i<=a0+1;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
+    cx.save();cx.beginPath();cx.rect(x0,0,W,H);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
+  tiled(ART.ground,1,GTOP,ART.ground.width*TS,ART.ground.height*TS);
+  for(const a of as)for(const f of a.falls)waterfall(f,f.x-S.cam);
+  for(const a of as)for(const q of a.plats)blit(q.n,q.x-S.cam,q.y-LTOP[q.n]*TS+LV[q.n][3]*TS,TS);
+}
+function drawFront(){
+  const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1)];if(a0>0)as.unshift(area(a0-1));
+  for(const a of as)for(const q of a.front)item(q,GY+6,.16);
+  for(const a of as)for(const q of a.hang)item(q,q.y,.3,1);
+}
+const FOOT=1.95; // feet rest in the grass tufts; a strip of tufts is drawn again in front of them
+// soft oval shadow: rx is its half-width on the ground, up how high the body is above it (shrinks and fades as you rise)
+function shadow(x,y,rx,up,fade){const k=Math.max(.35,1-up/45),a=.38*k*(fade??1);
+  const gr=cx.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,`rgba(6,22,8,${a})`);gr.addColorStop(.6,`rgba(6,22,8,${a*.85})`);gr.addColorStop(1,'rgba(6,22,8,0)');
+  cx.save();cx.translate(x,y+FOOT+.5);cx.scale(rx*k,1.9*k);cx.fillStyle=gr;cx.beginPath();cx.arc(0,0,1,0,7);cx.fill();cx.restore()}
+// the knight's duck special: his frame, then the fire layer pinned to the duck's beak
+function drawDuck(i){
+  const p=S.p;cx.save();cx.translate(p.x-S.cam,GY+FOOT-p.y);cx.scale(p.face*HKD,HKD);
+  cx.drawImage(ART.dk,(i%9)*64,(i/9|0)*64,64,64,-27,-58,64,64);
+  const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
+  if(fi>=0&&fi<DUCK.fire.frames){const [mx,my]=DUCK.fire.mouth[fi];
+    cx.drawImage(ART.df,(fi%5)*128,(fi/5|0)*64,128,64,mx-27,my-58-32,128,64);
+    // warm light thrown by the flame
+    cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(mx+30,my-58,2,mx+30,my-58,70);
+    gr.addColorStop(0,'rgba(255,150,40,.35)');gr.addColorStop(1,'rgba(255,120,20,0)');cx.fillStyle=gr;cx.fillRect(mx-60,my-140,200,170)}
+  cx.restore();
+}
+function drawKnight(){
+  const p=S.p,fr=pframe(),white=S.mode==='play'&&p.inv>1.22;
+  // shadow on whatever is below: the ledge you're over, or the ground
+  let sh=0;if(S.mode!=='over'||p.on)for(const q of nearPlats()){const h=GY-q.y;if(p.x>q.x+3&&p.x<q.x+q.w-3&&p.y>=h-.01&&h>sh)sh=h}
+  shadow(p.x-S.cam,GY-sh,S.mode==='over'&&p.dead>.3?14:9,p.y-sh);
+  if(S.mode==='over'||!(p.inv>0&&p.inv<1.05&&(p.inv*12|0)%2))(fr>=300?drawDuck(fr-300):fr>=200?spr(cx,ART.kp,PF,fr-200,p.x-S.cam,GY+FOOT-p.y,p.face,HK*PSC):spr(cx,white?ART.kW:ART.k,KF,fr,p.x-S.cam,GY+FOOT-p.y,p.face,HK));
+}
+function drawZ(z){
+  const fr=mframe(z),df=z.st!=='ko'?0:z.burn?Math.min(17,msFrame(z.t,DUCK.burnMs)/2|0):dieFrame(z.t);
+  // the shadow thins out as the body crumbles, and is gone by the time only the sprout is left
+  shadow(z.x-S.cam-z.face*1.5,GY,df>=4?14:10,z.y||0,df<9?1:Math.max(0,1-(df-9)/9));
+  if(fr>=1000){const T=ENEMY_TYPES.find(t=>t.name===z.type),i=fr-1000,k=HK2*(T.scale||1);
+    cx.save();cx.translate(z.x-S.cam,GY+FOOT-(z.y||0));cx.scale(-z.face*k,k);
+    cx.drawImage(z.hit>0&&z.st!=='ko'?T.white:T.img,(i%9)*64,(i/9|0)*64,64,64,-37,-58,64,64);cx.restore()}
+  else if(fr>=400){const i=fr-400;cx.save();cx.translate(z.x-S.cam,GY+FOOT-(z.y||0));cx.scale(-z.face*HK2,HK2);cx.drawImage(ART.burn,(i%9)*64,(i/9|0)*64,64,64,-37,-58,64,64);cx.restore()}
+  else if(fr>=100)spr(cx,z.hit>0?ART.m2W:z.kind?ART.s2:ART.m2,M2F,fr-100,z.x-S.cam,GY+FOOT-(z.y||0),-z.face,HK2);
+  else spr(cx,z.hit>0?ART.mW:z.kind?ART.s:ART.m,MF,fr,z.x-S.cam,GY+FOOT-(z.y||0),-z.face,HK);
+}
+function draw(){
+  const p=S.p;
+  cx.setTransform(SC,0,0,SC,0,0);
+  cx.save();
+  if(S.shake)cx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
+  drawWorld();
+  const list=S.zs.slice().sort((a,b)=>(a.st==='ko')-(b.st==='ko'));
+  list.filter(z=>z.st==='ko').forEach(drawZ);
+  drawKnight();
+  list.filter(z=>z.st!=='ko').forEach(drawZ);
+  tiled(ART.tufts,1,GTOP+FOOT-.4,ART.tufts.width*TS,ART.tufts.height*TS); // a row of grass blades in front of the feet
+  drawFront();
+  cx.imageSmoothingEnabled=false;
+  for(const q of S.parts){cx.fillStyle=q.c;cx.fillRect(Math.round((q.x-S.cam)*2)/2,Math.round(q.y*2)/2,1,1)}
+  for(const q of S.pops)txt(cx,q.s,Math.round(q.x-S.cam),Math.round(q.y-q.t*14),q.c,q.s.length>5?8:6,'center');
+  cx.restore();
+  // HUD
+  for(let i=0;i<3;i++)heart(6+i*10,6,i<S.hp);
+  txt(cx,'SCORE '+S.score,W-6,6,'#ffd23f',8,'right');
+  txt(cx,'BEST '+best,W-6,17,'#eaf5e4',6,'right');
+  // duck meter: one pip per charged slam; blinks when the duck is ready
+  if(S.mode==='play'){const on=S.duckReady;cx.save();cx.imageSmoothingEnabled=true;
+    cx.globalAlpha=on&&(Date.now()/300|0)%2?1:on?.75:.85;cx.drawImage(ART.dk,20,15,15,12,5,17,15,12);cx.restore();
+    if(on)txt(cx,'X',23,20,'#ffd23f',6);
+    else for(let i=0;i<DUCK_NEED;i++){cx.fillStyle=i<S.ducks?'#ffd23f':'#1f3a30';cx.fillRect(23+i*5,22,3,3)}}
+  if(S.mode==='play')txt(cx,'AREA '+(S.sec+1),W/2,6,'#eaf5e4',6,'center');
+  const blinkOn=(Date.now()/450|0)%2;
+  if(S.mode==='title'){
+    cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,22,W,52);
+    txt(cx,'LAST STAND',W/2,30,'#ffd23f',16,'center');
+    txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,50,'#eaf5e4',6,'center');
+    txt(cx,blinkOn?'PRESS ENTER OR TAP':'',W/2,62,'#cfe8d2',6,'center');
+  }
+  if(S.mode==='over'&&p.dead>1){
+    cx.fillStyle='rgba(30,8,8,.6)';cx.fillRect(0,22,W,58);
+    txt(cx,'GAME OVER',W/2,30,'#e8343f',16,'center');
+    txt(cx,'SCORE '+S.score+'  AREA '+(S.sec+1),W/2,52,'#ffd23f',8,'center');
+    txt(cx,blinkOn?'ENTER OR TAP TO RETRY':'',W/2,66,'#eaf5e4',6,'center');
+  }
+}
+
+// ---------- character sheet ----------
+const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
+const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
+const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
+  ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15]];
+const CW=118,CH=104,LW=120;
+sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
+function drawSheet(t){
+  sg.setTransform(1,0,0,1,0,0);sg.fillStyle='#13281f';sg.fillRect(0,0,sh.width,sh.height);
+  ROWS.forEach(([name,fr,fps],r)=>{
+    const y=4+r*CH;txt(sg,name,10,y+CH/2-8,'#cfe8d2',14);
+    [fr[(t*fps|0)%fr.length]].concat(fr).forEach((f,i)=>{
+      const x=LW+i*CW;sg.fillStyle=i?'#1c3a2c':'#2a5a3e';sg.fillRect(x+2,y+2,CW-4,CH-4);sg.fillStyle='#5e8a2e';sg.fillRect(x+2,y+CH-12,CW-4,10);
+      sg.save();sg.beginPath();sg.rect(x+2,y+2,CW-4,CH-4);sg.clip();spr(sg,ART[f.a],f.F,f.i,x+CW/2,y+CH-10,1,.6*(f.k||1));sg.restore();
+    });
+  });
+}
+
+// ================= input =================
+let duckKey=0;
+const map={ArrowUp:'u',KeyW:'u',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'f',KeyJ:'f',KeyK:'f'};
+addEventListener('keydown',e=>{
+  if(e.code==='KeyX'&&!e.repeat){duckKey=1;e.preventDefault()}
+  const k=map[e.code];
+  if(k){if(!e.repeat){if(k==='u')jb=.15;if(k==='f')ab=.15}keys[k]=1;e.preventDefault()}
+  if((e.code==='Enter'||e.code==='Space')&&S.mode!=='play'&&!(S.mode==='over'&&S.p.dead<1)){start();ab=0;e.preventDefault()}
+});
+addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=0});
+addEventListener('blur',()=>{keys.l=keys.r=keys.f=keys.u=0});
+document.getElementById('bd').addEventListener('pointerdown',e=>{e.preventDefault();duckKey=1});
+[['bl','l'],['br','r'],['bu','u'],['bf','f']].forEach(([id,k])=>{
+  const b=document.getElementById(id);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
+  const up=()=>{keys[k]=0;b.classList.remove('on')};
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+cv.addEventListener('pointerdown',()=>{if(S.mode!=='play')start()});
+
+// ================= loop =================
+let last=performance.now(),sheetT=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();
+  if((sheetT+=dt)>.04){sheetT=0;drawSheet(now/1000)}requestAnimationFrame(loop)}
+function boot(d){
+  S=d&&d.v===10?d:fresh('title');
+  const ims=Object.values(IMG);let n=0;
+  const one=()=>{if(++n===ims.length){prepArt();requestAnimationFrame(loop)}};
+  ims.forEach(im=>im.complete&&im.naturalWidth?one():(im.onload=one,im.onerror=one));
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+document.fonts?.load('8px "Press Start 2P"');
+}
+
+</script>
+</body>
+</html>
