@@ -62,11 +62,11 @@ assets/                    what the game loads
       grimcap-hurt-death.png injured, jump and death frames
       grimcap-burn.png       burning to ash
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
-    old-cork/              the walking oak: one sheet (128x64 cells) with its own clips
+    cork-elder/            Old Cork, the walking oak: one sheet (160x96 cells) with its own clips
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees) and animated items
 source-sheets/             the original art, kept untouched, for re-cutting
-  knight/  enemies/grimcap/  enemies/old-cork/  level/  reference/
+  knight/  enemies/grimcap/  enemies/cork-elder/  level/  reference/
 docs/ENEMY-GUIDE.md        how to draw and add a new enemy
 tools/cut_sheet.py         checks, builds and cuts sheets in the standard layout
 ```
