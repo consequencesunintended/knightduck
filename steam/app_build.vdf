@@ -1,0 +1,26 @@
+// SteamPipe build script: uploads the three desktop builds to Steam.
+// Replace 1000000 with your App ID and 1000001-1000003 with your depot IDs
+// (Steamworks > your app > SteamPipe > Depots). See docs/STEAM.md.
+"AppBuild"
+{
+	"AppID"       "1000000"
+	"Desc"        "Knight & Duck"
+	"ContentRoot" "../dist/"
+	"BuildOutput" "./output/"
+	"SetLive"     ""
+	"Depots"
+	{
+		"1000001"   // Windows
+		{
+			"FileMapping" { "LocalPath" "win-unpacked/*"   "DepotPath" "." "Recursive" "1" }
+		}
+		"1000002"   // Linux and Steam Deck
+		{
+			"FileMapping" { "LocalPath" "linux-unpacked/*" "DepotPath" "." "Recursive" "1" }
+		}
+		"1000003"   // macOS
+		{
+			"FileMapping" { "LocalPath" "mac-universal/*"  "DepotPath" "." "Recursive" "1" }
+		}
+	}
+}

@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Last stand</title>
 <meta name="claude:search" content="A side-scrolling pixel art brawler in the browser: a little round knight with a giant hammer fights club-swinging mushroom brutes on a mossy forest ledge above a pool. Walk right through an endless procedurally generated forest where each area has its own mushroom guards with ruined arches, lanterns, trees assembled from root, trunk and crown pieces, floating ledges and waterfalls. Walk, jump, smash and ground pound. A sprite sheet of every animation is shown below the game.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Press Start 2P";src:url(assets/fonts/press-start-2p.woff2) format("woff2");font-display:block}
 :root{color-scheme:dark;--bg:#0e1f1a;--ink:#eaf5e4;--edge:#4f8a52;--acc:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Press Start 2P",monospace;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px}
@@ -28,6 +27,13 @@ kbd{font:inherit;color:var(--ink);background:#2c5a3c;border:2px solid var(--edge
 p.note{font-size:10px;color:#86ad90;line-height:1.8;margin:10px 0 0}
 @media (pointer:coarse){.pad{display:flex}.keys{display:none}}
 @media (prefers-reduced-motion:reduce){h1{text-shadow:none}}
+/* desktop build (Electron) and ?desktop: only the game, letterboxed to fill the window */
+html.desktop,html.desktop body{height:100%;overflow:hidden;background:#000;cursor:none}
+html.desktop body{padding:0;justify-content:center}
+html.desktop h1,html.desktop h2,html.desktop .keys,html.desktop .pad,html.desktop #sheet,html.desktop .note{display:none!important}
+html.desktop main{max-width:none;display:flex;align-items:center;justify-content:center;height:100%}
+html.desktop .frame{border:0;box-shadow:none;padding:0;background:none}
+html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
 </style>
 </head>
 <body>
@@ -58,9 +64,16 @@ p.note{font-size:10px;color:#86ad90;line-height:1.8;margin:10px 0 0}
 </main>
 <script>
 {
-const W=256,H=144,GY=101,SC=4;   // world size, ground line, canvas scale
+// desktop build: the Electron app sets window.desktop; ?desktop shows the same view in a browser
+const DESKTOP=!!window.desktop||/[?&]desktop\b/.test(location.search);
+if(DESKTOP)document.documentElement.classList.add('desktop');
+const W=256,H=144,GY=101;let SC=4;   // world size, ground line, canvas scale
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 cv.width=W*SC;cv.height=H*SC;
+// on desktop, draw at the screen's real resolution rather than stretching 1024x576
+function fit(){if(!DESKTOP)return;const h=cv.getBoundingClientRect().height*devicePixelRatio;
+  const s=Math.max(2,h/H);if(Math.abs(s-SC)<.01)return;SC=s;cv.width=Math.round(W*SC);cv.height=Math.round(H*SC)}
+addEventListener('resize',fit);fit();
 
 // ================= helpers =================
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -219,7 +232,9 @@ function snd(f,d,type,vol,slide){
 const DUST=['#b7d86a','#8fcb3c','#7a5a3a'],SPARK=['#fff2b0','#ffd23a','#f2b524'],SPORE=['#d8402c','#f7e8c8','#5a3a6a','#8fcb3c'];
 function burst(x,y,n,cols,sp,up){for(let i=0;i<n;i++)S.parts.push({x,y,vx:(Math.random()-.5)*sp,vy:-Math.random()*sp*(up||.8),l:.35+Math.random()*.5,c:cols[i%cols.length]})}
 function pop(x,y,s,c){S.pops.push({x,y,s,c,t:0})}
-function start(){S=fresh('play');snd(440,.15,'square',.05,880)}
+function start(){S=fresh('play');paused=0;snd(440,.15,'square',.05,880)}
+let paused=0;
+const quit=()=>window.desktop?.quit?.();
 
 // ---------- the knight ----------
 const ATK=[.04,.09,.15,.21,.26,.36,.46],HIT=4;
@@ -534,13 +549,23 @@ function draw(){
     cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,22,W,52);
     txt(cx,'LAST STAND',W/2,30,'#ffd23f',16,'center');
     txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,50,'#eaf5e4',6,'center');
-    txt(cx,blinkOn?'PRESS ENTER OR TAP':'',W/2,62,'#cfe8d2',6,'center');
+    txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,62,'#cfe8d2',6,'center');
+    if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,74,W,40);
+      const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y DUCK FIRE   BACK QUIT']:
+        ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X DUCK FIRE   ESC PAUSE / QUIT'];
+      lines.forEach((s,i)=>txt(cx,s,W/2,85+i*9,'#cfe8d2',5,'center'))}
   }
   if(S.mode==='over'&&p.dead>1){
     cx.fillStyle='rgba(30,8,8,.6)';cx.fillRect(0,22,W,58);
     txt(cx,'GAME OVER',W/2,30,'#e8343f',16,'center');
     txt(cx,'SCORE '+S.score+'  AREA '+(S.sec+1),W/2,52,'#ffd23f',8,'center');
-    txt(cx,blinkOn?'ENTER OR TAP TO RETRY':'',W/2,66,'#eaf5e4',6,'center');
+    txt(cx,blinkOn?(DESKTOP?'ENTER OR START TO RETRY':'ENTER OR TAP TO RETRY'):'',W/2,66,'#eaf5e4',6,'center');
+  }
+  if(paused&&S.mode==='play'){
+    cx.fillStyle='rgba(8,30,22,.7)';cx.fillRect(0,40,W,50);
+    txt(cx,'PAUSED',W/2,48,'#ffd23f',12,'center');
+    txt(cx,padOn?'START RESUME':'ESC OR ENTER RESUME',W/2,66,'#eaf5e4',6,'center');
+    txt(cx,padOn?'BACK QUIT TO TITLE':'Q QUIT TO TITLE',W/2,77,'#cfe8d2',6,'center');
   }
 }
 
@@ -566,13 +591,36 @@ function drawSheet(t){
 let duckKey=0;
 const map={ArrowUp:'u',KeyW:'u',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'f',KeyJ:'f',KeyK:'f'};
 addEventListener('keydown',e=>{
+  padOn=0;
+  if(e.code==='Escape'&&!e.repeat){e.preventDefault();
+    if(S.mode==='play')paused^=1;else if(S.mode==='title')quit();else S=fresh('title');return}
+  if(paused){if(e.code==='Enter')paused=0;if(e.code==='KeyQ'){paused=0;S=fresh('title')}e.preventDefault();return}
   if(e.code==='KeyX'&&!e.repeat){duckKey=1;e.preventDefault()}
   const k=map[e.code];
   if(k){if(!e.repeat){if(k==='u')jb=.15;if(k==='f')ab=.15}keys[k]=1;e.preventDefault()}
   if((e.code==='Enter'||e.code==='Space')&&S.mode!=='play'&&!(S.mode==='over'&&S.p.dead<1)){start();ab=0;e.preventDefault()}
 });
 addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=0});
-addEventListener('blur',()=>{keys.l=keys.r=keys.f=keys.u=0});
+addEventListener('blur',()=>{keys.l=keys.r=keys.f=keys.u=0;if(S.mode==='play')paused=1}); // e.g. alt-tab or the Steam overlay
+
+// controllers (standard mapping; Steam Input presents any pad this way):
+// stick or d-pad move, A jump, X or B smash (hold to charge), Y or RB duck fire, Start pause, Back quit
+let padOn=0,padPrev={};
+function pollPad(){
+  const gp=[...(navigator.getGamepads?.()||[])].find(g=>g&&g.connected);if(!gp)return;
+  const b=i=>!!gp.buttons[i]?.pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
+  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),start:b(9),back:b(8)};
+  const down=k=>now[k]&&!padPrev[k],up=k=>!now[k]&&padPrev[k];
+  if(Object.keys(now).some(down))padOn=1;
+  if(down('start')){if(S.mode==='play')paused^=1;else if(S.mode!=='over'||S.p.dead>=1)start()}
+  else if(down('back')){if(paused){paused=0;S=fresh('title')}else if(S.mode==='title')quit();else if(S.mode==='over')S=fresh('title')}
+  else if(!paused){
+    if(S.mode!=='play'&&(down('u')||down('f'))&&(S.mode!=='over'||S.p.dead>=1)){start();ab=0}
+    else for(const k of['l','r','u','f']){if(down(k)){keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15}if(up(k))keys[k]=0}
+    if(down('d'))duckKey=1;
+  }
+  padPrev=now;
+}
 document.getElementById('bd').addEventListener('pointerdown',e=>{e.preventDefault();duckKey=1});
 [['bl','l'],['br','r'],['bu','u'],['bf','f']].forEach(([id,k])=>{
   const b=document.getElementById(id);
@@ -585,8 +633,8 @@ cv.addEventListener('pointerdown',()=>{if(S.mode!=='play')start()});
 
 // ================= loop =================
 let last=performance.now(),sheetT=0;
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();
-  if((sheetT+=dt)>.04){sheetT=0;drawSheet(now/1000)}requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;pollPad();if(!paused)update(dt);draw();
+  if(!DESKTOP&&(sheetT+=dt)>.04){sheetT=0;drawSheet(now/1000)}requestAnimationFrame(loop)}
 function boot(d){
   S=d&&d.v===10?d:fresh('title');
   const ims=Object.values(IMG);let n=0;
