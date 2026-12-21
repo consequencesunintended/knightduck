@@ -604,7 +604,7 @@ function draw(){
   const p=S.p;
   cx.setTransform(SC,0,0,SC,0,0);
   cx.save();
-  if(S.shake)cx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
+  if(S.shake&&!paused)cx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
   drawWorld();
   const list=S.zs.slice().sort((a,b)=>(a.st==='ko')-(b.st==='ko'));
   list.filter(z=>z.st==='ko').forEach(drawZ);
