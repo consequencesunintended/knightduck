@@ -25,7 +25,7 @@ then open http://localhost:8000.
 | Enter | start |
 
 Two enemies so far: the **Grimcap** mushroom brutes, and from the second area the **Milltoads**,
-which sit in place with a windmill on their backs. A Milltoad's long tongue lashes out at knee
+which sit in place with a windmill on their backs, too big to jump over and harmful to touch. Their long tongue lashes out at knee
 height (jump over it) and reels you in. When you breathe the duck's fire at one, it turns on its
 fan and the wind stops the flame at the toad, protecting it and anything behind it. Smash it.
 

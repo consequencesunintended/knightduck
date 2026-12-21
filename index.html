@@ -336,7 +336,9 @@ const TOAD={atk:[460,140,210,170,150,140,100,70,50,50,50,60,70,70,60,60,60,60,70
   shield:[15,31],loop:[18,28]};   // guard frames that deflect; loop while the fire lasts
 const TOAD_ATK=TOAD.atk.reduce((a,b)=>a+b,0)/1000,TOAD_OUT=TOAD.atk.slice(0,7).reduce((a,b)=>a+b,0)/1000; // the tongue leaves on frame 7
 const TF=Array.from({length:64},(_,i)=>[(i%8)*192,(i/8|0)*96,192,96,148,90]);   // frame boxes
-const HKT=HK2*.75,TOAD_HP=6,TOAD_DIE=.75;
+const HKT=HK2*1.05,TOAD_HP=6,TOAD_DIE=.75;   // about 40 units tall: taller than the knight can jump
+// its body, from the sheet's idle frame: 38 px ahead of the feet, 33 behind, 68 tall (a little trimmed)
+const toadBody=z=>{const f=z.face<0?35:30,b=z.face<0?30:35;return [z.x-f*HKT,z.x+b*HKT,62*HKT]};
 const TOADBITS=['#e0a040','#f2c86a','#8a5a32','#cfc3a2','#6e8a3a'];
 // guard: lead-in to frame 17, loop 18-28 while the fire lasts, then wind down through 39
 function guardFrame(z){const ms=z.t*1000,lead=18*60;
@@ -352,15 +354,18 @@ function toadFrame(z){
 const fanning=z=>{if(!z.toad||z.st!=='guard')return false;const f=guardFrame(z);return f>=TOAD.shield[0]&&f<=TOAD.shield[1]};
 // how far ahead of the knight the flame can go: up to the nearest toad with its fan up
 function fireCut(){const p=S.p;let c=Infinity;
-  for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,Math.max(4,rel-14))}return c}
+  for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,Math.max(4,rel-20))}return c}
 function toadHit(z){if(z.st==='atk'&&z.t<TOAD_OUT){z.st='idle';z.t=0;z.cd=.9;snd(150,.15,'square',.04,90)}}
 function toadDie(z){z.kb=0;burst(z.x,GY-10,22,TOADBITS,120);burst(z.x,GY-24,10,['#cfc3a2','#8a5a32'],90)}
 function updToad(z,dt){
   const p=S.p,dx=p.x-z.x;
   if(z.st==='ko'){if(z.t>TOAD_DIE)z.dead=1;return}
+  // its body is solid and touching it hurts: the knight is pushed back out
+  const [L,R,Ht]=toadBody(z);
+  if(S.mode==='play'&&p.y<Ht&&p.x+5>L&&p.x-5<R){p.x=p.x<z.x?L-5:R+5;if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}
   // the knight starts the duck facing it: fan on, and keep it spinning while the fire lasts
   const firing=p.duck>=0&&p.duck<FIRE_END,inPath=(z.x-p.x)*p.face>0&&Math.abs(dx)<170;
-  if(firing&&inPath&&z.st!=='guard'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-38,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
+  if(firing&&inPath&&z.st!=='guard'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-52,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
   if(z.st==='guard'){if(z.rel===undefined&&z.t>=18*.06&&!firing)z.rel=z.t;
     if(z.rel!==undefined&&z.t-z.rel>=11*.06){z.st='idle';z.t=0;z.cd=.6}return}
   if(z.st==='atk'){
@@ -374,13 +379,13 @@ function updToad(z,dt){
     return;
   }
   z.cd-=dt;
-  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<90;
-  if(alert&&!z.al)pop(z.x,GY-38,'!','#ffd23a');z.al=alert;
-  if(alert){z.face=dx>0?1:-1;if(z.cd<=0&&Math.abs(dx)<52&&Math.abs(dx)>6){z.st='atk';z.t=0;z.lick=0;z.licked=0;snd(90,.25,'triangle',.05,140)}}
+  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<110;
+  if(alert&&!z.al)pop(z.x,GY-52,'!','#ffd23a');z.al=alert;
+  if(alert){z.face=dx>0?1:-1;if(z.cd<=0&&Math.abs(dx)<70&&Math.abs(dx)>6){z.st='atk';z.t=0;z.lick=0;z.licked=0;snd(90,.25,'triangle',.05,140)}}
 }
 function drawToad(z){
   const fr=toadFrame(z),d=z.st==='ko'?Math.min(1,z.t/TOAD_DIE):0;
-  shadow(z.x-S.cam,GY,16,0,1-d);
+  shadow(z.x-S.cam,GY,22,0,1-d);
   // it breathes while it sits; when it dies it squashes flat and fades
   const br=z.st==='idle'?Math.sin(S.clock*2.4+z.seed)*.018:0;
   cx.save();cx.globalAlpha=1-d*d;cx.translate(z.x-S.cam,GY+FOOT);cx.scale(-z.face*HKT*(1+d*.35),HKT*(1+br-d*.6));
@@ -527,7 +532,9 @@ function update(dt){
   S.zs=S.zs.filter(z=>z.hi>S.cam-W*1.5); // brutes left far behind are gone
   S.zs.forEach(z=>updZ(z,dt));
   // keep brutes from stacking on top of each other
-  for(const a of S.zs)for(const b of S.zs)if(a!==b&&a.st!=='ko'&&b.st!=='ko'&&Math.abs(a.x-b.x)<11){const s=a.x<b.x?-1:1;a.x+=s*12*dt}
+  for(const a of S.zs)for(const b of S.zs){if(a===b||a.toad||a.st==='ko'||b.st==='ko')continue;   // toads stay put
+    if(b.toad){const [L,R,Ht]=toadBody(b);if((a.y||0)<Ht&&a.x>L-5&&a.x<R+5)a.x=a.x<b.x?L-5:R+5}
+    else if(Math.abs(a.x-b.x)<11){const s=a.x<b.x?-1:1;a.x+=s*12*dt}}
   S.zs=S.zs.filter(z=>!z.dead);
 }
 
