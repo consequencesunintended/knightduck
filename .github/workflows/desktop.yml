@@ -14,21 +14,21 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            target: --win
+            target: --win --x64
             out: dist/win-unpacked
             name: KnightDuck-windows
           - os: macos-latest
-            target: --mac
+            target: --mac --universal
             out: dist/mac-universal
             name: KnightDuck-mac
           - os: ubuntu-latest
-            target: --linux
+            target: --linux --x64
             out: dist/linux-unpacked
             name: KnightDuck-linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -36,7 +36,7 @@ jobs:
       - run: npx electron-builder ${{ matrix.target }} --dir
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.out }}
