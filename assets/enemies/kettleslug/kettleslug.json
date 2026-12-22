@@ -2,6 +2,7 @@
   "name": "Kettleslug",
   "notes": "A slug carrying a teapot. Walks very slowly, blasts hot smoke. Fire doesn't burn it: it heats up and explodes, hurting the knight and every enemy in the blast ring.",
   "facing": "left",
+  "sheetScale": "the sheets are 2000px wide: every cell, pivot and x below is in 1728px units, multiply by 2000/1728",
   "sheets": {
     "kettleslug.webp":            {"cell": [192, 96],  "pivot": [146, 90], "columns": 9},
     "kettleslug-hurt-death.webp": {"cell": [192, 96],  "pivot": [146, 90], "columns": 9},

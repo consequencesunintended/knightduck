@@ -455,7 +455,8 @@ const KT={idle:[0,27,100],walk:[27,18,110],hurt:[0,9,70],death:[9,27,80],fuse:[0
   KT_ATK=[110,110,110,110,120,120,130,80,70,70,70,70,70,70,70,70,70,70,70,70,90,100,100,100,100,100,110],   // ms per smoke frame
   KT_TIP=[,,,,,,,,79,60,43,19,18,18,20,22,21,42,62,82],          // where the jet's front is, in cell px
   KT_BOOM=[60,50,50,50,60,60,70,70,70,70,70,70,70,70,70,80,80,80,80,80,80,90,90,90,90,90,100,100,100,110],
-  KT_LEN={},HKK=HKT*1.15,KETTLE_HP=8,BLAST_R=77*HKK+4,KETTLEBITS=['#d9654f','#f0a08a','#b8486a','#c79ad6','#f3dcc3'];
+  KT_LEN={},KS=2000/1728,HKK=HKT*1.15,   // KS: the sheets are drawn 2000px wide, cells 192x96 (or 192x160) times KS
+  KETTLE_HP=8,BLAST_R=77*HKK+4,KETTLEBITS=['#d9654f','#f0a08a','#b8486a','#c79ad6','#f3dcc3'];
 for(const k in KT)KT_LEN[k]=KT[k][1]*KT[k][2]/1000;
 KT_LEN.atk=KT_ATK.reduce((a,b)=>a+b,0)/1000;KT_LEN.boom=KT_BOOM.reduce((a,b)=>a+b,0)/1000;
 const KT_JET=KT_ATK.slice(0,8).reduce((a,b)=>a+b,0)/1000;    // the jet leaves the spout here: hits before it cancel the attack
@@ -514,9 +515,8 @@ function drawKettle(z){
   if(z.st==='fuse'||z.st==='boom'){
     const f=z.st==='fuse'?ktAt('fuse',z.t):20+Math.max(0,msFrame(z.t,KT_BOOM)),late=z.st==='boom'&&f>27;
     if(!late)shadow(x,GY,24,0,1);
-    cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=false;   // crisp pixels: smoothing blurs it at this size
-    
-    cx.drawImage(ART.kb,(f%9)*192,(f/9|0)*160,192,160,-94,-132,192,160);cx.restore();return}
+    cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+    cx.drawImage(ART.kb,(f%9)*192*KS,(f/9|0)*160*KS,192*KS,160*KS,-94,-132,192,160);cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
   else if(z.st==='hurt'){img=ART.kt2;f=ktAt('hurt',z.t)}
@@ -526,9 +526,8 @@ function drawKettle(z){
   if(z.hit>0&&img===ART.kt&&z.st!=='ko')img=ART.ktW;
   const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
   shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=false;   // crisp pixels: smoothing blurs it at this size
-    
-  cx.drawImage(img,(f%9)*192,(f/9|0)*96,192,96,-146,-90,192,96);cx.restore();
+  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.drawImage(img,(f%9)*192*KS,(f/9|0)*96*KS,192*KS,96*KS,-146,-90,192,96);cx.restore();
 }
 
 function spawnArea(i){
@@ -832,12 +831,12 @@ function draw(){
 // ---------- character sheet ----------
 const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
-const KTF=Array.from({length:72},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,146,90]),KBF=Array.from({length:54},(_,i)=>[(i%9)*192,(i/9|0)*160,192,160,94,132]);
+const KTF=Array.from({length:72},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,146,90].map(v=>v*KS)),KBF=Array.from({length:54},(_,i)=>[(i%9)*192,(i/9|0)*160,192,160,94,132].map(v=>v*KS));
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
   ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps]),
   ...[['KETTLE','kt',0,27,10],['CRAWL','kt',27,18,9],['SMOKE','kt',45,27,12],['K HURT','kt2',0,9,14],['K DEATH','kt2',9,27,12],['BOIL','kb',0,20,12],['BOOM','kb',20,30,14]].map(([n,a,s,c,fps])=>
-    [n,Array.from({length:c},(_,i)=>({a,F:a==="kb"?KBF:KTF,i:s+i,k:a==='kb'?1.15:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
+    [n,Array.from({length:c},(_,i)=>({a,F:a==="kb"?KBF:KTF,i:s+i,k:(a==='kb'?1.15:1.95)/KS})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
 function drawSheet(t){
