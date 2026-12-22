@@ -128,7 +128,12 @@ function prepArt(){
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
   ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
   // the slug's softer colours are baked in once here: a filter on every frame was its biggest drawing cost
+  // ...and at the size it's shown on this screen when that's smaller than the sheets (the browser version, small screens),
+  // which saves memory and drawing time with no visible change; on big screens the sheets stay full size
+  KTB=Math.min(1,HK*Math.max(SC,DESKTOP?screen.height*devicePixelRatio/H:SC));
   ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
+  for(const F of [KTF,KBF])for(const b of F)for(let j=0;j<6;j++)b[j]*=KTB;   // the character sheet's frame boxes
+  for(const [,fr] of ROWS)for(const x of fr)if(x.a==='kt'||x.a==='kt2'||x.a==='kb')x.k/=KTB;
   delete IMG['kettle.webp'];delete IMG['kettle2.webp'];delete IMG['kboom.webp'];   // let the unfiltered copies go
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
@@ -537,17 +542,19 @@ function updKettle(z,dt){
 // softens the slug's colours to sit with the painted set (the fire and blast keep their full colour)
 const KT_LOOK='saturate(.72) contrast(.84) brightness(1.05) sepia(.1) blur(.45px)';
 // a filtered copy of a sheet; only its top `rows` pixels when given (the fire and blast keep their full colour)
-function ktBake(img,rows){const c=mk(img.width,img.height),g=c.getContext('2d'),h=rows||img.height;
-  g.drawImage(img,0,h,img.width,img.height-h,0,h,img.width,img.height-h);
-  g.filter=KT_LOOK;g.drawImage(img,0,0,img.width,h,0,0,img.width,h);return c}
+let KTB=1;   // the baked sheets' scale: frame coordinates below stay in full-size sheet pixels, times KTB
+function ktBake(img,rows){const b=KTB,c=mk(Math.round(img.width*b),Math.round(img.height*b)),g=c.getContext('2d'),h=rows||img.height;
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(img,0,h,img.width,img.height-h,0,h*b,c.width,c.height-h*b);
+  g.filter=KT_LOOK;g.drawImage(img,0,0,img.width,h,0,0,c.width,h*b);return c}
 const ktFlash=mk(768,384),ktFlashG=ktFlash.getContext('2d');
 function drawKettle(z){
   const x=z.x-S.cam,fl=-z.face;
-  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);smooth(cx,HK);
+  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);smooth(cx,HK/KTB);
   if(z.st==='fuse'||z.st==='boom'){
     const f=Math.min(53,(z.st==='fuse'?z.t:KT_FUSE+z.t)*1000/KT.fire[2]|0);
     if(f<27){cx.restore();shadow(x,GY,24,0,1);cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK)}
-    cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.restore();return}
+    const b=KTB;cx.drawImage(ART.kb,(f%9)*768*b,(f/9|0)*640*b,768*b,640*b,-384,-528,768,640);cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
   else if(z.st==='hurt'){img=ART.kt2;f=ktAt('hurt',z.t)}
@@ -556,11 +563,11 @@ function drawKettle(z){
   else f=(S.clock*1000/KT.idle[2]+z.seed*9|0)%27;
   const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
   cx.restore();shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);smooth(cx,HK);
-  let src=img,sx=(f%9)*768,sy=(f/9|0)*384;
-  if(z.hit>0&&img===ART.kt&&z.st!=='ko'){ktFlashG.globalCompositeOperation='copy';ktFlashG.drawImage(img,sx,sy,768,384,0,0,768,384);
-    ktFlashG.globalCompositeOperation='source-atop';ktFlashG.fillStyle='#fff';ktFlashG.fillRect(0,0,768,384);src=ktFlash;sx=sy=0}
-  cx.drawImage(src,sx,sy,768,384,-592,-360,768,384);cx.restore();
+  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);smooth(cx,HK/KTB);
+  const b=KTB;let src=img,sx=(f%9)*768*b,sy=(f/9|0)*384*b,sw=768*b,sh=384*b;
+  if(z.hit>0&&img===ART.kt&&z.st!=='ko'){ktFlashG.globalCompositeOperation='copy';ktFlashG.drawImage(img,sx,sy,sw,sh,0,0,768,384);
+    ktFlashG.globalCompositeOperation='source-atop';ktFlashG.fillStyle='#fff';ktFlashG.fillRect(0,0,768,384);src=ktFlash;sx=sy=0;sw=768;sh=384}
+  cx.drawImage(src,sx,sy,sw,sh,-592,-360,768,384);cx.restore();
 }
 
 function spawnArea(i){
