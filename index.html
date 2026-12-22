@@ -527,6 +527,8 @@ function updKettle(z,dt){
     if(Math.abs(dx)>front+14&&nx!==z.x){z.x=nx;z.walking=1;z.wt+=dt}}
 }
 // a sprite frame drawn white for a hit flash, through a small scratch canvas (the sheets are too big to copy whole)
+// softens the slug's colours to sit with the painted set (the fire and blast keep their full colour)
+let KT_LOOK='saturate(.72) contrast(.84) brightness(1.05) sepia(.1) blur(.6px)';
 const ktFlash=mk(768,384),ktFlashG=ktFlash.getContext('2d');
 function drawKettle(z){
   const x=z.x-S.cam,fl=-z.face;
@@ -534,7 +536,7 @@ function drawKettle(z){
   if(z.st==='fuse'||z.st==='boom'){
     const f=Math.min(53,(z.st==='fuse'?z.t:KT_FUSE+z.t)*1000/KT.fire[2]|0);
     if(f<27){cx.restore();shadow(x,GY,24,0,1);cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK)}
-    cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.restore();return}
+    if(f<27)cx.filter=KT_LOOK;cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.filter='none';cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
   else if(z.st==='hurt'){img=ART.kt2;f=ktAt('hurt',z.t)}
@@ -547,7 +549,7 @@ function drawKettle(z){
   let src=img,sx=(f%9)*768,sy=(f/9|0)*384;
   if(z.hit>0&&img===ART.kt&&z.st!=='ko'){ktFlashG.globalCompositeOperation='copy';ktFlashG.drawImage(img,sx,sy,768,384,0,0,768,384);
     ktFlashG.globalCompositeOperation='source-atop';ktFlashG.fillStyle='#fff';ktFlashG.fillRect(0,0,768,384);src=ktFlash;sx=sy=0}
-  cx.drawImage(src,sx,sy,768,384,-592,-360,768,384);cx.restore();
+  cx.filter=KT_LOOK;cx.drawImage(src,sx,sy,768,384,-592,-360,768,384);cx.filter='none';cx.restore();
 }
 
 function spawnArea(i){
