@@ -30,7 +30,9 @@ boil, and then they burst, taking everything around them with them.
 
 But the Hearthseed still remembers them. Here and there along the road, where its roots
 reach, a **heart bloom** pushes up through the moss. Break one open when you're wounded,
-and the forest gives a little of its life back to you.
+and the forest gives a little of its life back to you. And deeper still, old stone shrines to the duck
+stand in the moss, humming with a storm. Crack one open and the sky answers: lightning
+strikes, and the duck is ready to breathe fire again.
 
 <p align="center"><img src="docs/screenshots/milltoad-fan.png" alt="A Milltoad turns on its windmill and blows the duck's fire back short" width="100%"></p>
 <p align="center"><i>Swing hard. Charge your hammer. When the duck is ready, let it burn.</i></p>
@@ -94,7 +96,7 @@ assets/                    what the game loads
     milltoad/              the Milltoad: your three HD sheets stacked in one atlas, clips in milltoad.json
     kettleslug/            the Kettleslug: crawl and smoke, hurt and death, fuse and explosion; clips in kettleslug.json
   fonts/                   Press Start 2P, bundled so the game works offline
-  level/                   backdrop, level atlas (tiles, props, trees), animated items and the heart bloom
+  level/                   backdrop, level atlas (tiles, props, trees), animated items, the heart bloom and the duck shrine
 source-sheets/             the original art, kept untouched, for re-cutting
   knight/  enemies/grimcap/  enemies/milltoad/  level/  reference/
 docs/ENEMY-GUIDE.md        how to draw and add a new enemy

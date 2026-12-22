@@ -53,7 +53,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span><kbd>Space</kbd> or <kbd>J</kbd> smash</span>
     <span>Smash in mid-air to ground pound</span>
     <span>Hold <kbd>Space</kbd> to wind up and spin, release when charged for a power slam</span>
-    <span>Keep walking right, or clear an area for a heart. Smash a heart bloom when you're hurt to heal</span>
+    <span>Keep walking right, or clear an area for a heart. Smash a heart bloom when you're hurt to heal, or a duck shrine to charge the duck</span>
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
     <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
@@ -88,7 +88,7 @@ const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/k
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
   'toad.png':'assets/enemies/milltoad/milltoad.webp',
   'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
-  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png'};
+  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png','shrine.webp':'assets/level/duck-shrine.webp'};
 
 // ---------- extra enemy types ----------
 // Any enemy drawn in the standard sheet layout (docs/ENEMY-GUIDE.md) plays here from one line:
@@ -128,7 +128,7 @@ function prepArt(){
   ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
   ART.kt=IMG['kettle.webp'];ART.ktW=whiteOf(ART.kt);ART.kt2=IMG['kettle2.webp'];ART.kb=IMG['kboom.webp'];
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
-  ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];
+  ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
   {const g0=ART.ground,c=mk(g0.width,LTOP.ground+1),gg=c.getContext('2d');gg.drawImage(g0,0,0);ART.tufts=c} // just the grass tufts along the top of the ledge
 }
@@ -425,30 +425,37 @@ function drawToad(z){
   spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT,-z.face,HKT/TS_);
 }
 
-// ================= heart bloom: a flower with a heart in its bud =================
-// 96x96 cells, 9 columns, stalk base at (48, 89). Frames 0-26 idle, 27-69 burst (the heart rises
-// and fades), 70-71 the empty stalk swaying.
-const BLOOM={idle:[0,27,90],brk:[27,43,65],empty:[70,71]},BK=.38;
-function bloomFrame(b){const t=S.clock-b.at;
-  if(b.st==='idle')return BLOOM.idle[0]+((S.clock+b.x*.013)*1000/BLOOM.idle[2]|0)%BLOOM.idle[1];
-  if(b.st==='break'){const f=t*1000/BLOOM.brk[2]|0;if(f<BLOOM.brk[1])return BLOOM.brk[0]+f;b.st='empty'}
-  return (S.clock/.4|0)%2?70:71}
+// ================= breakable pick-ups: the heart bloom and the duck shrine =================
+// both sheets: 96x96 cells, 9 columns, base at (48, ~89-90). Frames 0-26 idle, then breaking, then empty.
+// heart bloom: burst 27-69 (the heart rises and fades), empty stalk 70-71 swaying; smash it to win back a heart.
+// duck shrine: lightning strikes the duck statue 27-70, empty plinth 71; smash it to charge the duck in full.
+const PICK={
+  heart:{img:()=>ART.bloom,brk:[27,43,65],empty:()=>(S.clock/.4|0)%2?70:71,k:.38,by:89,glow:'255,120,170',
+    need:()=>S.hp<3,give(b){S.hp++;burst(b.x,GY-12,16,['#e8345f','#ff7aa8','#ffd0e2','#8fb83a'],90,.9);
+      pop(b.x,GY-40,'+1 HEART','#ff7aa8');snd(660,.1,'triangle',.06,880);snd(990,.25,'triangle',.05,1320)},bits:['#ff9ec4','#fff0f6']},
+  duck:{img:()=>ART.shrine,brk:[27,44,60],empty:()=>71,k:.42,by:90,glow:'120,220,255',
+    need:()=>!S.duckReady,give(b){S.ducks=0;S.duckReady=1;S.duckAt=S.clock;S.shake=6;
+      burst(b.x,GY-14,18,['#7fe8ff','#e8fbff','#ffd23a','#b9a6e8'],100,1);
+      pop(b.x,GY-44,'DUCK READY!','#7fe8ff');snd(1200,.08,'square',.05,300);snd(80,.6,'sawtooth',.08,40);snd(990,.3,'square',.04,1320)},bits:['#7fe8ff','#e8fbff']}};
+function bloomFrame(b){const P=PICK[b.kind||'heart'],t=S.clock-b.at;
+  if(b.st==='idle')return ((S.clock+b.x*.013)*1000/90|0)%27;
+  if(b.st==='break'){const f=t*1000/P.brk[2]|0;if(f<P.brk[1])return P.brk[0]+f;b.st='empty'}
+  return P.empty()}
 function hitBlooms(x0,x1){
   for(const b of S.blooms){if(b.st!=='idle'||b.x<Math.min(x0,x1)-8||b.x>Math.max(x0,x1)+8)continue;
-    if(S.hp>=3){burst(b.x,GY-12,4,['#ff9ec4','#fff0f6'],40,.6);continue}   // hearts full: it just shivers, save it for later
-    b.st='break';b.at=S.clock;S.hp++;
-    burst(b.x,GY-12,16,['#e8345f','#ff7aa8','#ffd0e2','#8fb83a'],90,.9);
-    pop(b.x,GY-40,'+1 HEART','#ff7aa8');snd(660,.1,'triangle',.06,880);snd(990,.25,'triangle',.05,1320)}}
+    const P=PICK[b.kind||'heart'];
+    if(!P.need()){burst(b.x,GY-12,4,P.bits,40,.6);continue}   // not needed right now: it just shivers, save it for later
+    b.st='break';b.at=S.clock;P.give(b)}}
 function drawBlooms(){
-  for(const b of S.blooms){const x=b.x-S.cam;if(x<-30||x>W+30)continue;
+  for(const b of S.blooms){const x=b.x-S.cam;if(x<-30||x>W+30)continue;const P=PICK[b.kind||'heart'],k=P.k;
     shadow(x,GY,7,0,b.st==='idle'?1:.6);
     const f=bloomFrame(b),sx=(f%9)*96,sy=(f/9|0)*96;
     cx.save();
-    if(b.st==='idle'){const gy=GY-15,gr=cx.createRadialGradient(x,gy,1,x,gy,16);   // a soft pink glow so it stands out
-      cx.globalAlpha=.5+.2*Math.sin(S.clock*3+b.x);gr.addColorStop(0,'rgba(255,120,170,.7)');gr.addColorStop(1,'rgba(255,120,170,0)');
+    if(b.st==='idle'){const gy=GY-15,gr=cx.createRadialGradient(x,gy,1,x,gy,16);   // a soft glow so it stands out
+      cx.globalAlpha=.5+.2*Math.sin(S.clock*3+b.x);gr.addColorStop(0,'rgba('+P.glow+',.7)');gr.addColorStop(1,'rgba('+P.glow+',0)');
       cx.fillStyle=gr;cx.fillRect(x-16,gy-16,32,32);cx.globalAlpha=1}
     cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
-    cx.drawImage(ART.bloom,sx,sy,96,96,x-48*BK,GY+FOOT-89*BK,96*BK,96*BK);cx.restore()}}
+    cx.drawImage(P.img(),sx,sy,96,96,x-48*k,GY+FOOT-P.by*k,96*k,96*k);cx.restore()}}
 
 // ================= Kettleslug: a slug with a teapot for a shell =================
 // kettleslug.webp: idle 0-26, crawl 27-44, smoke 45-71 (wind-up 45-51, jet 53-64, recover 65-71);
@@ -543,7 +550,8 @@ function spawnArea(i){
     S.zs.push(z)}
   // a heart bloom in every other area: smash it to win back a lost heart
   S.blooms=S.blooms.filter(b=>b.x>S.cam-W);
-  if(i%2===1)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0});
+  if(i%2===1)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0,kind:'heart'});
+  if(i%4===2)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0,kind:'duck'});   // a duck shrine every fourth area
   // a kettleslug from the third area on (always in the third, then most areas)
   if(i===2||(i>2&&r()<.6)){S.left[i]++;const x=hi-50-r()*40;
     S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:KETTLE_HP,kind:0,kettle:1,sp:0,hit:0,kb:0,cd:1.5,seed:Math.random()*5})}
