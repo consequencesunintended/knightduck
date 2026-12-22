@@ -127,13 +127,18 @@ function prepArt(){
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
   ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
-  ART.kt=IMG['kettle.webp'];ART.kt2=IMG['kettle2.webp'];ART.kb=IMG['kboom.webp'];
+  // the slug's softer colours are baked in once here: a filter on every frame was its biggest drawing cost
+  ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
+  delete IMG['kettle.webp'];delete IMG['kettle2.webp'];delete IMG['kboom.webp'];   // let the unfiltered copies go
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
   {const g0=ART.ground,c=mk(g0.width,LTOP.ground+1),gg=c.getContext('2d');gg.drawImage(g0,0,0);ART.tufts=c} // just the grass tufts along the top of the ledge
 }
-function spr(g,atlas,F,i,x,y,flip,k){const f=F[i];g.save();g.translate(x,y);g.scale(flip*k,k);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+// smoothing for a sprite drawn k world units per sheet pixel: when it is enlarged on screen the cheap filter
+// looks the same as the best one and draws over twice as fast; when shrunk, the better one avoids shimmer
+function smooth(g,k){g.imageSmoothingEnabled=true;g.imageSmoothingQuality=g!==cx?'high':Math.abs(k)*SC>=1?'low':'medium'}
+function spr(g,atlas,F,i,x,y,flip,k){const f=F[i];g.save();g.translate(x,y);g.scale(flip*k,k);smooth(g,k);
   g.drawImage(atlas,f[0],f[1],f[2],f[3],-f[4],-f[5],f[2],f[3]);g.restore()}
 
 // ================= level pieces: cut from your tile, prop and item sheets =================
@@ -457,7 +462,7 @@ function drawBlooms(){
     if(b.st==='idle'){const gy=GY-15,gr=cx.createRadialGradient(x,gy,1,x,gy,16);   // a soft glow so it stands out
       cx.globalAlpha=.5+.2*Math.sin(S.clock*3+b.x);gr.addColorStop(0,'rgba('+P.glow+',.7)');gr.addColorStop(1,'rgba('+P.glow+',0)');
       cx.fillStyle=gr;cx.fillRect(x-16,gy-16,32,32);cx.globalAlpha=1}
-    cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+    smooth(cx,k);
     cx.drawImage(P.img(),sx,sy,96,96,x-48*k,GY+FOOT-P.by*k,96*k,96*k);cx.restore()}}
 
 // ================= Kettleslug: a slug with a teapot for a shell =================
@@ -530,15 +535,19 @@ function updKettle(z,dt){
 }
 // a sprite frame drawn white for a hit flash, through a small scratch canvas (the sheets are too big to copy whole)
 // softens the slug's colours to sit with the painted set (the fire and blast keep their full colour)
-let KT_LOOK='saturate(.72) contrast(.84) brightness(1.05) sepia(.1) blur(.6px)';
+const KT_LOOK='saturate(.72) contrast(.84) brightness(1.05) sepia(.1) blur(.45px)';
+// a filtered copy of a sheet; only its top `rows` pixels when given (the fire and blast keep their full colour)
+function ktBake(img,rows){const c=mk(img.width,img.height),g=c.getContext('2d'),h=rows||img.height;
+  g.drawImage(img,0,h,img.width,img.height-h,0,h,img.width,img.height-h);
+  g.filter=KT_LOOK;g.drawImage(img,0,0,img.width,h,0,0,img.width,h);return c}
 const ktFlash=mk(768,384),ktFlashG=ktFlash.getContext('2d');
 function drawKettle(z){
   const x=z.x-S.cam,fl=-z.face;
-  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);smooth(cx,HK);
   if(z.st==='fuse'||z.st==='boom'){
     const f=Math.min(53,(z.st==='fuse'?z.t:KT_FUSE+z.t)*1000/KT.fire[2]|0);
     if(f<27){cx.restore();shadow(x,GY,24,0,1);cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK)}
-    if(f<27)cx.filter=KT_LOOK;cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.filter='none';cx.restore();return}
+    cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
   else if(z.st==='hurt'){img=ART.kt2;f=ktAt('hurt',z.t)}
@@ -547,11 +556,11 @@ function drawKettle(z){
   else f=(S.clock*1000/KT.idle[2]+z.seed*9|0)%27;
   const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
   cx.restore();shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);smooth(cx,HK);
   let src=img,sx=(f%9)*768,sy=(f/9|0)*384;
   if(z.hit>0&&img===ART.kt&&z.st!=='ko'){ktFlashG.globalCompositeOperation='copy';ktFlashG.drawImage(img,sx,sy,768,384,0,0,768,384);
     ktFlashG.globalCompositeOperation='source-atop';ktFlashG.fillStyle='#fff';ktFlashG.fillRect(0,0,768,384);src=ktFlash;sx=sy=0}
-  cx.filter=KT_LOOK;cx.drawImage(src,sx,sy,768,384,-592,-360,768,384);cx.filter='none';cx.restore();
+  cx.drawImage(src,sx,sy,768,384,-592,-360,768,384);cx.restore();
 }
 
 function spawnArea(i){
@@ -864,15 +873,19 @@ const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A
     [n,Array.from({length:c},(_,i)=>({a,F:a==="kb"?KBF:KTF,i:s+i,k:(a==='kb'?1.15:1.95)/KS})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
+// the panel's still frames are drawn once; after that only the animated first column is redrawn
+let sheetDone=0;
 function drawSheet(t){
-  sg.setTransform(1,0,0,1,0,0);sg.fillStyle='#13281f';sg.fillRect(0,0,sh.width,sh.height);
+  sg.setTransform(1,0,0,1,0,0);
+  if(!sheetDone){sg.fillStyle='#13281f';sg.fillRect(0,0,sh.width,sh.height)}
   ROWS.forEach(([name,fr,fps],r)=>{
-    const y=4+r*CH;txt(sg,name,10,y+CH/2-8,'#cfe8d2',14);
-    [fr[(t*fps|0)%fr.length]].concat(fr).forEach((f,i)=>{
+    const y=4+r*CH;if(!sheetDone)txt(sg,name,10,y+CH/2-8,'#cfe8d2',14);
+    (sheetDone?[fr[(t*fps|0)%fr.length]]:[fr[(t*fps|0)%fr.length]].concat(fr)).forEach((f,i)=>{
       const x=LW+i*CW;sg.fillStyle=i?'#1c3a2c':'#2a5a3e';sg.fillRect(x+2,y+2,CW-4,CH-4);sg.fillStyle='#5e8a2e';sg.fillRect(x+2,y+CH-12,CW-4,10);
       sg.save();sg.beginPath();sg.rect(x+2,y+2,CW-4,CH-4);sg.clip();spr(sg,ART[f.a],f.F,f.i,x+CW/2,y+CH-10,1,.6*(f.k||1));sg.restore();
     });
   });
+  sheetDone=1;
 }
 
 // ================= input =================
