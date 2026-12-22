@@ -304,13 +304,14 @@ function updDuck(dt){
   if(was<fa&&p.duck>=fa){snd(90,.9,'sawtooth',.09,240);snd(300,.9,'square',.03,120);S.shake=4}
   if(p.duck>=fa&&p.duck<FIRE_END-.1)S.shake=Math.max(S.shake,1.5);
   // from the moment the flame reaches out, anything in its path catches fire
-  const cut=fireCut();
-  // the wind from a fanning toad throws the flame back as embers
-  if(cut<Infinity&&p.duck>=DUCK.fireAt/1000&&p.duck<FIRE_END&&Math.random()<dt*40)burst(p.x+p.face*cut,GY-10-Math.random()*8,2,SPARK,70,.4);
+  const fx=fireStretch(),blown=fx<FIRE_X;
+  // the wind from a fanning toad throws the flame back as embers at its tip
+  if(blown&&p.duck>=DUCK.fireAt/1000&&p.duck<FIRE_END&&Math.random()<dt*40){const tip=(DUCK.fire.mouth[0][0]-27+Math.max(...FIRE_FRONT)*fx)*HKD;
+    burst(p.x+p.face*tip,GY-10-Math.random()*8,2,SPARK,70,.4)}
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames)for(const z of S.zs){const rel=(z.x-p.x)*p.face,mx=DUCK.fire.mouth[fi][0]-27;
-    const back=(mx+FIRE_BACK[fi]*FIRE_X)*HKD-6,front=(mx+FIRE_FRONT[fi]*FIRE_X)*HKD+5;
-    if(z.toad||rel>cut)continue;   // toads don't burn, and nothing behind a fanning toad does either
+    const back=(mx+FIRE_BACK[fi]*fx)*HKD-6,front=(mx+FIRE_FRONT[fi]*fx)*HKD+(blown?0:5);
+    if(z.toad)continue;   // toads don't burn; the squeezed flame stops well short of them
     if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
       if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
   if(p.duck>=DUCK_END)p.duck=-1;
@@ -356,8 +357,15 @@ function toadFrame(z){
 }
 const fanning=z=>{if(!z.toad||z.st!=='guard')return false;const f=guardFrame(z);return f>=TOAD.guard.deflect[0]&&f<=TOAD.guard.deflect[1]};
 // how far ahead of the knight the flame can go: up to the nearest toad with its fan up
+// the wind holds the flame back: it covers only about 60% of the way to the toad's face, so
+// whatever stands in front of the toad is safe too
+const toadFace=z=>(z.face<0?35:30)*HKT;
 function fireCut(){const p=S.p;let c=Infinity;
-  for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,Math.max(4,rel-20))}return c}
+  for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,(rel-toadFace(z))*.6)}return c}
+// the flame's horizontal stretch: normally FIRE_X; against a fanning toad it's squeezed shorter so its
+// longest frame ends at the cut (its frames then grow and shrink in proportion, as usual)
+function fireStretch(){const cut=fireCut();if(cut===Infinity)return FIRE_X;
+  const mx=DUCK.fire.mouth[0][0]-27;return Math.max(.12,Math.min(FIRE_X,(cut/HKD-mx)/Math.max(...FIRE_FRONT)))}
 // a hit makes it flinch, which also stops a tongue that hasn't left its mouth yet
 function toadHit(z){if(z.st==='guard'||(z.st==='atk'&&z.t>=TOAD_OUT))return;z.st='hurt';z.t=0}
 function toadDie(z){z.kb=0}
@@ -588,18 +596,27 @@ function shadow(x,y,rx,up,fade){const k=Math.max(.35,1-up/45),a=.38*k*(fade??1);
   const gr=cx.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,`rgba(6,22,8,${a})`);gr.addColorStop(.6,`rgba(6,22,8,${a*.85})`);gr.addColorStop(1,'rgba(6,22,8,0)');
   cx.save();cx.translate(x,y+FOOT+.5);cx.scale(rx*k,1.9*k);cx.fillStyle=gr;cx.beginPath();cx.arc(0,0,1,0,7);cx.fill();cx.restore()}
 // the knight's duck special: his frame, then the fire layer pinned to the duck's beak
+// streaks of wind blowing from a fanning toad back toward the knight
+function drawWind(){const p=S.p;if(!(p.duck>=0))return;
+  for(const z of S.zs){if(!fanning(z))continue;const rel=(z.x-p.x)*p.face;if(rel<=0)continue;
+    const x0=z.x-p.face*toadFace(z),x1=p.x+p.face*Math.max(8,rel*.35);   // from the fan's front back over the flame tip
+    cx.save();cx.strokeStyle='#f4feff';cx.lineWidth=1;cx.lineCap='round';
+    for(let i=0;i<6;i++){const ph=(S.clock*1.6+i*.37+z.seed)%1,x=x0+(x1-x0)*ph,y=GY-12-((i*7)%22)-Math.sin(ph*6+i)*1.5,len=8+(i%3)*4;
+      cx.globalAlpha=.9*Math.sin(ph*Math.PI);cx.beginPath();cx.moveTo(x-S.cam,y);
+      cx.quadraticCurveTo(x-S.cam+p.face*len*.5,y-1.5,x-S.cam+p.face*len,y+.5);cx.stroke()}
+    cx.restore()}}
 function drawDuck(i){
   const p=S.p;cx.save();cx.translate(p.x-S.cam,GY+FOOT-p.y);cx.scale(p.face*HKD,HKD);
   cx.drawImage(ART.dk,(i%9)*64,(i/9|0)*64,64,64,-27,-58,64,64);
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames){const [mx,my]=DUCK.fire.mouth[fi];
-    const cut=fireCut();   // a fanning toad ahead blows the flame back: it stops there
-    if(cut<Infinity){cx.save();cx.beginPath();cx.rect(-400,-400,cut/HKD+400,800);cx.clip()}
-    cx.drawImage(ART.df,(fi%5)*128,(fi/5|0)*64,128,64,mx-27,my-58-32*FIRE_Y,128*FIRE_X,64*FIRE_Y);
-    if(cut<Infinity)cx.restore();
+    // a fanning toad ahead blows the flame back: it comes out shorter, bunches up taller and curls upward
+    const fx=fireStretch(),sq=1-fx/FIRE_X,fy=FIRE_Y*(1+sq*.2);
+    cx.save();cx.translate(mx-27,my-58);cx.rotate(-sq*.2);
+    cx.drawImage(ART.df,(fi%5)*128,(fi/5|0)*64,128,64,0,-32*fy,128*fx,64*fy);cx.restore();
     // warm light thrown along the flame
-    const lx=mx-27+FIRE_FRONT[fi]*FIRE_X*.5;
-    cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(lx,my-58,2,lx,my-58,40+FIRE_FRONT[fi]*FIRE_X*.5);
+    const lx=mx-27+FIRE_FRONT[fi]*fx*.5;
+    cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(lx,my-58,2,lx,my-58,40+FIRE_FRONT[fi]*fx*.5);
     gr.addColorStop(0,'rgba(255,150,40,.35)');gr.addColorStop(1,'rgba(255,120,20,0)');cx.fillStyle=gr;cx.fillRect(mx-90,my-200,360,230)}
   cx.restore();
 }
@@ -630,7 +647,7 @@ function draw(){
   drawWorld();
   const list=S.zs.slice().sort((a,b)=>(a.st==='ko')-(b.st==='ko'));
   list.filter(z=>z.st==='ko').forEach(drawZ);
-  drawKnight();
+  drawKnight();drawWind();
   list.filter(z=>z.st!=='ko').forEach(drawZ);
   tiled(ART.tufts,1,GTOP+FOOT-.4,ART.tufts.width*TS,ART.tufts.height*TS); // a row of grass blades in front of the feet
   drawFront();
