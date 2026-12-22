@@ -137,6 +137,7 @@ function prepArt(){
   ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
   for(const F of [KTF,KBF])for(const b of F)for(let j=0;j<6;j++)b[j]*=KTB;   // the character sheet's frame boxes
   for(const [,fr] of ROWS)for(const x of fr)if(x.a==='kt'||x.a==='kt2'||x.a==='kb')x.k/=KTB;
+  for(const n in FALL_PX)fallFrames(n);   // paint the waterfalls' frames now rather than on first sight
   delete IMG['kettle.webp'];delete IMG['kettle2.webp'];delete IMG['kboom.webp'];   // let the unfiltered copies go
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
@@ -228,13 +229,60 @@ function area(i){
 }
 function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);return out}
 // a waterfall: the lip and the splash stay put, the column between them streams downward
+// ================= waterfalls: the Woodland Spring kit (source-sheets/level/woodland-spring) =================
+// drawSpring(ctx,x,y,width,drop,frame,seed) is the kit's own drawing code, unchanged: it paints a spring whose
+// streams start at (x,y), `width` px wide and falling `drop` px, in 24 looping frames (50 ms each).
+function drawSpring(d,x,y,w,h,frame,seed=1){
+ const {sin,cos,round:R,min,max,PI,exp}=Math,T=2*PI,p=frame%24/24*T,rand=k=>Math.abs(sin(k*71.4+seed*92)*9473)%1,cl=z=>max(0,min(1,z)),smooth=z=>cl(z)**2*(3-2*cl(z))
+ d.save();d.translate(R(x),R(y))
+ function px(x,y,c,a=1,b=1,l=1){d.fillStyle=c;d.globalAlpha=cl(a);d.fillRect(R(x),R(y),b,l)}
+ function blob(x,y,r,c,a=1){for(let i=-R(r);i<=R(r);i++){let u=R(Math.sqrt(max(0,r*r-i*i)));px(x-u,y+i,c,a,2*u+1)}}
+ function rock(a,b,r,k){
+ for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+ let u=i/r,v=j/r,q=rand(R(i/2)+R(j/2)*45+k),n=rand(i+j*100+k),m=v+.14*sin(u*5+k)+q*.16
+ if(u*u+v*v*1.55>1+q*.16)continue
+ let z=cl(.52-.35*u-.53*v+.26*q+.19*n-.52*(u*u+v*v))
+ px(a+i,b+j,m<-.35?['#5b6b19','#829515','#b0c425','#e3df49'][R(cl(-m+q*.5-.24)*3)]:['#0d2926','#193832','#344739','#575539','#887648'][R(z*4)])
+ }}
+ let bend=t=>w*(.083*sin(t*T*.85)+.028*sin(t*T*1.7)),sides=w>=48
+ function flow(a,len,r,path,k){
+ for(let j=0;j<len;j++){
+ let t=j/len,z=j/60*T-p,mid=path(t)+.5*sin(z+k),width=r*(1+.09*cos(z*2)+.16*exp(-j/7))
+ for(let i=-R(width);i<=R(width);i++){
+ let u=i/width,n=cos(i*.62+k+sin(z)*.32)+.5*sin(i*1.91+.5*sin(z*2))+sin(z*3+i*.25)*.42
+ let l=cl(.14+.54*exp(-1*((u+.15)*2)**2)+.19*n+.3*exp(-j/5)+.24*max(0,sin(z+i*.21))**8)
+ px(mid+i,a+j,['#205f52','#31785e','#499372','#64ae85','#88cc99','#ace4ae','#d3efbf','#fff9d7'][R(l*7)],cl(1.35-Math.abs(u)*.9+.14*n))
+ }}}
+ if(sides)for(let k of [-1,1]){
+ let z=k<0?.19:.52,b=R(z*h),r=R(w*.104)
+ flow(b,h-b,w*.075,t=>bend(z)+k*w*(.07+.26*smooth(t*3)+.04*sin(t*8)),k+4)
+ rock(k*w*.26,b+h*.24,r,5+k)
+ rock(k*w*.43,h-r*.5,r+2,k+10)}
+ flow(0,h,w*(sides?.166:.33),bend,seed)
+ for(let i=0;i<w;i++){
+ let q=(i*.618+frame/24)%1
+ px((rand(i)-.5)*w*(.6+q*.72),h+q*9,'#fff4c2',sin(q*PI)*.65,2+R(rand(i+7)*6))}
+ for(let k=0;k<(sides?3:1);k++){
+ let a=k?bend(k===1?.19:.52)+(k===1?-1:1)*w*.37:bend(1),r=w*(k?.1:sides?.21:.33)
+ for(let j=0;j<r*2;j++){
+ let t=(frame/24*(1+j%2)+rand(j+17*k))%1
+ px(a+(rand(j+3)-.5)*(r*2+10)*(.6+t),h-4*t*(1-t)*(4+rand(j+80)*14),'#fffadd',sin(t*PI),1,2)}
+ for(let j=-r;j<=r;j+=2){
+ let b=R(1.5+min(r*.25,4)*(.6+.4*sin(j*1.2+p*2))*cl(1-Math.abs(j/r))),v=h-1+sin(j*.7+p*3)
+ blob(a+j,v,b,'#92bb93');blob(a+j,v-1,b-1,'#e6e8b1');blob(a+j-1,v-2,max(1,b-2),'#fff9d8')}}
+ d.restore()
+}
+// Each waterfall size is painted once, all 24 frames, at the scenery's own pixel density (1/FS px per world unit),
+// so the water is as fine as the ledge it pours from. It falls from just under the moss into the pool.
+const FALL_TOP=GY+5,FALL_BOT=WTOP+7,FALL_PX={fallS:46,fallM:80,fallL:136},FALL_SEED={fallS:3,fallM:1,fallL:2},FALL_CACHE={};
+function fallFrames(n){
+  if(FALL_CACHE[n])return FALL_CACHE[n];
+  const w=FALL_PX[n],drop=Math.round((FALL_BOT-FALL_TOP)/FS),fr=[];
+  for(let i=0;i<24;i++){const c=mk(w+48,drop+32);drawSpring(c.getContext('2d'),24+w/2,16,w,drop,i,FALL_SEED[n]);fr.push(c)}
+  return FALL_CACHE[n]=fr}
 function waterfall(f,x){
-  const b=LV[f.n],k=FS,h=b[3]*k,w=b[2]*k,y0=133-h,lip=Math.round(b[3]*.16),spl=Math.round(b[3]*.36),mid=b[3]-lip-spl,off=(S.clock*55)%mid;
-  cx.save();cx.beginPath();cx.rect(x,y0+lip*k,w,mid*k+.3);cx.clip();
-  for(let s=-1;s<=0;s++)cx.drawImage(ART.lv,b[0],b[1]+lip,b[2],mid,x,y0+(lip+off+s*mid)*k,w,mid*k);
-  cx.restore();
-  cx.drawImage(ART.lv,b[0],b[1],b[2],lip,x,y0,w,lip*k);
-  cx.drawImage(ART.lv,b[0],b[1]+lip+mid,b[2],spl,x,y0+(lip+mid)*k,w,spl*k);
+  const fr=fallFrames(f.n),c=fr[(S.clock*20|0)%24],mid=x+LV[f.n][2]*FS/2;   // centred where the old sprite was
+  cx.drawImage(c,mid-c.width/2*FS,FALL_TOP-16*FS,c.width*FS,c.height*FS);
 }
 // ================= state =================
 let best=0;try{best=+localStorage.getItem('laststand-best')||0}catch(e){}
