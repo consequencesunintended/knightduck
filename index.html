@@ -348,6 +348,8 @@ const TOAD_OUT=TOAD.attack.ms.slice(0,12).reduce((a,b)=>a+b,0)/1000;   // the to
 // each section with its own row height; TS_ converts back to the original 1728px units the rest of the code uses
 const TS_=2000/1728,TSEC=[[0,0,889/8],[72,889,444/4],[108,1333,556/5]];
 const TF=Array.from({length:153},(_,i)=>{const [s,y0,h]=TSEC[i>=108?2:i>=72?1:0],j=i-s,w=192*TS_;return [(j%9)*w,y0+(j/9|0)*h,w,h,148*TS_,90*h/96]});
+// the big enemies' feet sink 5 screen px (at 1080p) into the grass, so they don't look like they hover
+const SINK=5/7.5;
 const HKT=HK2*1.05,TOAD_HP=8;   // 4 strikes or 2 power slams   // about 40 units tall: taller than the knight can jump
 // its body, from the idle frame: 38 px ahead of the feet, 33 behind, 68 tall (a little trimmed)
 const toadBody=z=>{const f=z.face<0?35:30,b=z.face<0?30:35;return [z.x-f*HKT,z.x+b*HKT,62*HKT]};
@@ -407,7 +409,7 @@ function updToad(z,dt){
     const fi=msFrame(z.t,TOAD.attack.ms),tx=TOAD.attack.tip[fi];
     if(fi===12&&!z.lick){z.lick=1;snd(520,.1,'square',.04,180)}
     // the tongue runs from the mouth to its tip at knee height: jump over it
-    if(TOAD.attack.active.includes(fi)&&!z.licked&&tx!=null){const k=HKT,mouth=z.x-z.face*(109-148)*k,tip=z.x-z.face*(tx-148)*k,ty=GY+FOOT-14*k;
+    if(TOAD.attack.active.includes(fi)&&!z.licked&&tx!=null){const k=HKT,mouth=z.x-z.face*(109-148)*k,tip=z.x-z.face*(tx-148)*k,ty=GY+FOOT+SINK-14*k;
       if(p.x+5>Math.min(mouth,tip)&&p.x-5<Math.max(mouth,tip)&&ty>GY-p.y-20&&ty<GY-p.y+1){
         z.licked=1;const hp=S.hp;hurtKnight(z.x);if(S.hp<hp){p.kb=Math.sign(z.x-p.x)*95;pop(p.x,GY-34,'SLURP!','#ff9ab0')}}}  // reels you in
     if(z.t>=TOAD_LEN.attack){z.st='idle';z.t=0;z.cd=1.3+Math.random()*.9}
@@ -423,7 +425,7 @@ function updToad(z,dt){
 function drawToad(z){
   const fr=toadFrame(z),d=z.st==='ko'?Math.min(1,z.t/TOAD_LEN.death):0;
   shadow(z.x-S.cam,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT,-z.face,HKT/TS_);
+  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT+SINK,-z.face,HKT/TS_);
 }
 
 // ================= breakable pick-ups: the heart bloom and the duck shrine =================
@@ -532,10 +534,10 @@ let KT_LOOK='saturate(.72) contrast(.84) brightness(1.05) sepia(.1) blur(.6px)';
 const ktFlash=mk(768,384),ktFlashG=ktFlash.getContext('2d');
 function drawKettle(z){
   const x=z.x-S.cam,fl=-z.face;
-  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
   if(z.st==='fuse'||z.st==='boom'){
     const f=Math.min(53,(z.st==='fuse'?z.t:KT_FUSE+z.t)*1000/KT.fire[2]|0);
-    if(f<27){cx.restore();shadow(x,GY,24,0,1);cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK)}
+    if(f<27){cx.restore();shadow(x,GY,24,0,1);cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK)}
     if(f<27)cx.filter=KT_LOOK;cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.filter='none';cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
@@ -545,7 +547,7 @@ function drawKettle(z){
   else f=(S.clock*1000/KT.idle[2]+z.seed*9|0)%27;
   const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
   cx.restore();shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.save();cx.translate(x,GY+FOOT+SINK);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
   let src=img,sx=(f%9)*768,sy=(f/9|0)*384;
   if(z.hit>0&&img===ART.kt&&z.st!=='ko'){ktFlashG.globalCompositeOperation='copy';ktFlashG.drawImage(img,sx,sy,768,384,0,0,768,384);
     ktFlashG.globalCompositeOperation='source-atop';ktFlashG.fillStyle='#fff';ktFlashG.fillRect(0,0,768,384);src=ktFlash;sx=sy=0}
