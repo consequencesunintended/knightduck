@@ -433,7 +433,7 @@ const PICK={
   heart:{img:()=>ART.bloom,brk:[27,43,65],empty:()=>(S.clock/.4|0)%2?70:71,k:.38,by:89,glow:'255,120,170',
     need:()=>S.hp<3,give(b){S.hp++;burst(b.x,GY-12,16,['#e8345f','#ff7aa8','#ffd0e2','#8fb83a'],90,.9);
       pop(b.x,GY-40,'+1 HEART','#ff7aa8');snd(660,.1,'triangle',.06,880);snd(990,.25,'triangle',.05,1320)},bits:['#ff9ec4','#fff0f6']},
-  duck:{img:()=>ART.shrine,brk:[27,44,60],empty:()=>71,k:.62,by:90,glow:'120,220,255',
+  duck:{img:()=>ART.shrine,brk:[27,44,60],empty:()=>71,k:.42,by:90,glow:'120,220,255',
     need:()=>!S.duckReady,give(b){S.ducks=0;S.duckReady=1;S.duckAt=S.clock;S.shake=6;
       burst(b.x,GY-14,18,['#7fe8ff','#e8fbff','#ffd23a','#b9a6e8'],100,1);
       pop(b.x,GY-44,'DUCK READY!','#7fe8ff');snd(1200,.08,'square',.05,300);snd(80,.6,'sawtooth',.08,40);snd(990,.3,'square',.04,1320)},bits:['#7fe8ff','#e8fbff']}};
