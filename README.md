@@ -1,33 +1,37 @@
 <h1 align="center">Knight & Duck: Last stand</h1>
 
-<p align="center"><b>A pixel-art brawler about a knight, his hammer, and the fire-breathing duck on his helmet.</b></p>
+<p align="center"><i>One knight. One duck. One last spark of fire in a forest gone dark.</i></p>
 
 <p align="center"><img src="docs/screenshots/duck-fire.png" alt="The duck on the knight's helmet breathes a long blast of fire across three mushroom brutes" width="100%"></p>
 
-Walk right through an endless, hand-painted forest that builds itself as you go. Mushroom
-brutes swarm out of the undergrowth, giant toads with windmills on their backs block the path,
-and all you have is a hammer, a good jump and a duck with a temper.
+## The story
 
-## What's in it
+Long ago, the forest of Mossmere glowed. Lanterns hung from every branch, waterfalls ran
+warm, and at the heart of the wood burned the **Hearthseed**, a small flame that kept
+everything green.
 
-- 🔨 **A heavy hammer.** Smash, ground-pound from mid-air, or hold to wind up a spinning
-  charge and release it as a power slam that flattens anything it hits. Get hit while
-  winding up and the charge is lost.
-- 🦆 **The duck.** Land three charged slams that connect and the yellow bar under your
-  hearts fills up. Then let the duck loose: a long torrent of fire that burns enemies to ash.
-- 🍄 **Grimcaps.** Mushroom brutes that walk you down, swing, leap at you from a distance,
-  flinch when hit and crumble to dust when they die.
-- 🐸 **Milltoads.** Huge, too big to jump over and painful to touch. They doze until you get
-  close, then hop after you and lash out with a tongue that reels you in. Breathe fire at one
-  and it switches on its windmill, blowing your flames back short.
-- 🌲 **A forest that never ends.** Every area is generated from the art: ruins, giant
-  trees, waterfalls, lanterns and swaying plants. Clear an area for an extra heart, or just
-  keep walking.
-- 🎮 **Made for the couch too.** Runs in a browser, or as a desktop app with fullscreen and
-  controller support, ready for Steam and the Steam Deck.
+Then the Grimcaps came. A rot that walks on two legs, they crept up from the roots, and
+wherever they went the lanterns went out, one by one, until only one light was left.
+
+That light sits on a knight's helmet. It is a duck. A small, grumpy, yellow duck who
+swallowed the last ember of the Hearthseed the night it fell, and who has been
+breathing fire ever since.
+
+The knight never asked to be a hero. The duck never asked to be carried. But they are
+the last two who remember what the forest looked like with the lights on. So they walk
+east, with a hammer, a bad temper and a stubborn kind of loyalty, toward the heart of the
+forest, to plant the ember again before it goes out for good.
+
+The road is long, and it doesn't end. The Grimcaps are many. And deeper in the wood, the
+great Milltoads sit on the path, carrying whole windmills on their backs, waiting to blow
+the last fire out.
 
 <p align="center"><img src="docs/screenshots/milltoad-fan.png" alt="A Milltoad turns on its windmill and blows the duck's fire back short" width="100%"></p>
-<p align="center"><i>A Milltoad's fan blows the duck's fire back, and anything standing near the toad is safe.</i></p>
+<p align="center"><i>Swing hard. Charge your hammer. When the duck is ready, let it burn.</i></p>
+
+<p align="center"><b>Made entirely with <a href="https://claude.ai">Claude</a></b>: the game, its code, the desktop
+build and this page, written in a single long conversation, from the first sprite to the last
+spark.</p>
 
 ## Play
 
