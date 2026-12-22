@@ -91,7 +91,7 @@ assets/                    what the game loads
       grimcap-hurt-death.png injured, jump and death frames
       grimcap-burn.png       burning to ash
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
-    milltoad/              the Milltoad: your three sheets combined (192x96 cells), clips in milltoad.json
+    milltoad/              the Milltoad: your three HD sheets stacked in one atlas, clips in milltoad.json
     kettleslug/            the Kettleslug: crawl and smoke, hurt and death, fuse and explosion; clips in kettleslug.json
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees), animated items and the heart bloom

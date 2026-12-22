@@ -1,5 +1,6 @@
 {
- "image": "milltoad.png",
+ "image": "milltoad.webp",
+  "sheetScale": "HD atlas, 2000px wide: the three sheets stacked (idle/hop/attack 889px, hurt/death 444px, guard 556px). Cells, pivot and x values below are in the original 1728px units; multiply by 2000/1728",
  "cell": [
   192,
   96

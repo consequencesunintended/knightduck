@@ -86,7 +86,7 @@ function rng(seed){let s=(seed*9301+49297)%233280||1;return()=>(s=(s*16807)%2147
 const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/knight-power.png',
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
-  'toad.png':'assets/enemies/milltoad/milltoad.png',
+  'toad.png':'assets/enemies/milltoad/milltoad.webp',
   'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
   'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png'};
 
@@ -343,7 +343,10 @@ const MATK=[.14,.42,.56,.64,.7,.84,1.0],MHIT=4,REACH=16;
 const TOAD={idle:{start:0,ms:[110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110]},hop:{start:36,ms:[70,60,60,60,60,60,60,70,90]},attack:{start:45,ms:[110,110,110,110,110,110,110,110,110,120,110,90,60,50,50,60,70,70,60,60,60,70,110,130,160,110,300],tip:[null,null,null,null,null,null,null,null,null,null,null,null,67,31,16,15,15,15,33,64,90,null,null,null,null,null,null],active:[13,14,15,16,17,18]},hurt:{start:72,ms:[60,70,80,80,90,100,90,80,80]},death:{start:81,ms:[90,100,110,120,140,160,140,120,110,110,110,110,110,110,110,110,110,110,110,100,100,100,100,100,100,100,100]},guard:{start:108,ms:[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],deflect:[15,31]}};
 const TOAD_LEN={};for(const k in TOAD)TOAD_LEN[k]=TOAD[k].ms.reduce((a,b)=>a+b,0)/1000;
 const TOAD_OUT=TOAD.attack.ms.slice(0,12).reduce((a,b)=>a+b,0)/1000;   // the tongue leaves the mouth on attack frame 12
-const TF=Array.from({length:153},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,148,90]);   // frame boxes
+// frame boxes in the HD atlas: the three sheets stacked (idle/hop/attack, hurt/death, guard), 2000px wide,
+// each section with its own row height; TS_ converts back to the original 1728px units the rest of the code uses
+const TS_=2000/1728,TSEC=[[0,0,889/8],[72,889,444/4],[108,1333,556/5]];
+const TF=Array.from({length:153},(_,i)=>{const [s,y0,h]=TSEC[i>=108?2:i>=72?1:0],j=i-s,w=192*TS_;return [(j%9)*w,y0+(j/9|0)*h,w,h,148*TS_,90*h/96]});
 const HKT=HK2*1.05,TOAD_HP=8;   // 4 strikes or 2 power slams   // about 40 units tall: taller than the knight can jump
 // its body, from the idle frame: 38 px ahead of the feet, 33 behind, 68 tall (a little trimmed)
 const toadBody=z=>{const f=z.face<0?35:30,b=z.face<0?30:35;return [z.x-f*HKT,z.x+b*HKT,62*HKT]};
@@ -419,7 +422,7 @@ function updToad(z,dt){
 function drawToad(z){
   const fr=toadFrame(z),d=z.st==='ko'?Math.min(1,z.t/TOAD_LEN.death):0;
   shadow(z.x-S.cam,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT,-z.face,HKT);
+  spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT,-z.face,HKT/TS_);
 }
 
 // ================= heart bloom: a flower with a heart in its bud =================
@@ -834,7 +837,7 @@ const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
 const KTF=Array.from({length:72},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,146,90].map(v=>v*KS)),KBF=Array.from({length:54},(_,i)=>[(i%9)*192,(i/9|0)*160,192,160,94,132].map(v=>v*KS));
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
-  ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps]),
+  ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95/TS_})).filter((f,i)=>i%Math.ceil(c/9)===0),fps]),
   ...[['KETTLE','kt',0,27,10],['CRAWL','kt',27,18,9],['SMOKE','kt',45,27,12],['K HURT','kt2',0,9,14],['K DEATH','kt2',9,27,12],['BOIL','kb',0,20,12],['BOOM','kb',20,30,14]].map(([n,a,s,c,fps])=>
     [n,Array.from({length:c},(_,i)=>({a,F:a==="kb"?KBF:KTF,i:s+i,k:(a==='kb'?1.15:1.95)/KS})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
