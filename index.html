@@ -277,7 +277,8 @@ function pframe(){
 function hitZone(x0,x1,dmg,kb){
   let n=0;
   for(const z of S.zs){if(z.st==='ko'||z.x<Math.min(x0,x1)-6||z.x>Math.max(x0,x1)+6)continue;
-    n++;z.hp-=dmg;z.hit=.12;z.kb=z.toad?0:(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
+    n++;z.hp-=z.toad?Math.min(dmg,TOAD_HP/2):dmg;   // toads are tough: a power slam only takes half
+    z.hit=.12;z.kb=z.toad?0:(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
     burst(z.x,GY-12,8,z.toad?TOADBITS:SPORE,80);
     if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad?25:z.kind?20:10;if(z.toad)toadDie(z);if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
     else if(z.toad)toadHit(z);   // too heavy to stagger: a hit only cancels its tongue wind-up
@@ -336,7 +337,7 @@ const TOAD={idle:{start:0,ms:[110,110,110,110,110,110,110,110,110,110,110,110,11
 const TOAD_LEN={};for(const k in TOAD)TOAD_LEN[k]=TOAD[k].ms.reduce((a,b)=>a+b,0)/1000;
 const TOAD_OUT=TOAD.attack.ms.slice(0,12).reduce((a,b)=>a+b,0)/1000;   // the tongue leaves the mouth on attack frame 12
 const TF=Array.from({length:153},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,148,90]);   // frame boxes
-const HKT=HK2*1.05,TOAD_HP=6;   // about 40 units tall: taller than the knight can jump
+const HKT=HK2*1.05,TOAD_HP=8;   // 4 strikes or 2 power slams   // about 40 units tall: taller than the knight can jump
 // its body, from the idle frame: 38 px ahead of the feet, 33 behind, 68 tall (a little trimmed)
 const toadBody=z=>{const f=z.face<0?35:30,b=z.face<0?30:35;return [z.x-f*HKT,z.x+b*HKT,62*HKT]};
 const TOADBITS=['#e0a040','#f2c86a','#8a5a32','#cfc3a2','#6e8a3a'];
@@ -375,7 +376,8 @@ function updToad(z,dt){
   if(z.st==='ko'){if(z.t>TOAD_LEN.death+.1)z.dead=1;return}
   // its body is solid and touching it hurts: the knight is pushed back out
   const [L,R,Ht]=toadBody(z);
-  if(S.mode==='play'&&p.y<Ht&&p.x+5>L&&p.x-5<R){p.x=p.x<z.x?L-5:R+5;if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}
+  if(S.mode==='play'&&p.y<Ht&&p.x+5>L&&p.x-5<R){p.x=p.x<z.x?L-5:R+5;
+    if(p.pw<0){if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}}   // a power slam's lunge just stops at its body
   // the knight starts the duck facing it: fan on, and keep it spinning while the fire lasts
   const firing=p.duck>=0&&p.duck<FIRE_END,inPath=(z.x-p.x)*p.face>0&&Math.abs(dx)<170;
   if(firing&&inPath&&z.st!=='guard'&&z.st!=='hurt'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-52,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
