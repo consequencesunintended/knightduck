@@ -30,6 +30,30 @@ function saveSettings(s) {
 }
 
 let win;
+// the size the window goes back to when it leaves fullscreen
+function windowedBounds() {
+  const s = loadSettings();
+  const area = screen.getDisplayMatching(win.getBounds()).workArea;
+  let w = Math.round(Math.min(area.width * 0.8, (area.height * 0.8 * 16) / 9));
+  let h = Math.round((w * 9) / 16);
+  if (s.width && s.height && s.width < area.width && s.height < area.height) { w = s.width; h = s.height; }
+  return { x: Math.round(area.x + (area.width - w) / 2), y: Math.round(area.y + (area.height - h) / 2), width: w, height: h };
+}
+// On Windows a window that started fullscreen has no windowed size of its own, so leaving
+// fullscreen would keep it covering the screen: set the windowed size and position explicitly.
+function toggleFullScreen() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isFullScreen()) {
+    const b = windowedBounds();
+    win.once('leave-full-screen', () => { win.setBounds(b); win.center(); });
+    win.setFullScreen(false);
+    if (win.isMaximized()) win.unmaximize();
+    win.setBounds(b);
+  } else {
+    win.setFullScreen(true);
+  }
+}
+ipcMain.on('toggle-fullscreen', toggleFullScreen);
 function createWindow() {
   const s = loadSettings();
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize;
@@ -63,9 +87,10 @@ function createWindow() {
   // F11 or Alt+Enter: toggle fullscreen. F12 (unpackaged only): dev tools.
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
-    if (input.key === 'F11' || (input.key === 'Enter' && input.alt)) {
+    const enter = input.key === 'Enter' || input.code === 'Enter' || input.code === 'NumpadEnter';
+    if (input.key === 'F11' || (enter && (input.alt || (input.modifiers || []).includes('alt')))) {
       e.preventDefault();
-      win.setFullScreen(!win.isFullScreen());
+      if (!input.isAutoRepeat) toggleFullScreen();
     } else if (input.key === 'F12' && !app.isPackaged) {
       win.webContents.toggleDevTools();
     }

@@ -104,7 +104,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='5';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='6';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -130,7 +130,7 @@ function prepArt(){
   // the slug's softer colours are baked in once here: a filter on every frame was its biggest drawing cost
   // ...and at the size it's shown on this screen when that's smaller than the sheets (the browser version, small screens),
   // which saves memory and drawing time with no visible change; on big screens the sheets stay full size
-  KTB=Math.min(1,HK*Math.max(SC,DESKTOP?screen.height*devicePixelRatio/H:SC));
+  KTB=Math.min(KT_FILE,HK*Math.max(SC,DESKTOP?screen.height*devicePixelRatio/H:SC));
   ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
   for(const F of [KTF,KBF])for(const b of F)for(let j=0;j<6;j++)b[j]*=KTB;   // the character sheet's frame boxes
   for(const [,fr] of ROWS)for(const x of fr)if(x.a==='kt'||x.a==='kt2'||x.a==='kb')x.k/=KTB;
@@ -542,8 +542,12 @@ function updKettle(z,dt){
 // softens the slug's colours to sit with the painted set (the fire and blast keep their full colour)
 const KT_LOOK='saturate(.72) contrast(.84) brightness(1.05) sepia(.1) blur(.45px)';
 // a filtered copy of a sheet; only its top `rows` pixels when given (the fire and blast keep their full colour)
-let KTB=1;   // the baked sheets' scale: frame coordinates below stay in full-size sheet pixels, times KTB
-function ktBake(img,rows){const b=KTB,c=mk(Math.round(img.width*b),Math.round(img.height*b)),g=c.getContext('2d'),h=rows||img.height;
+// The slug's sheets in assets/ are half the size of the kit's originals (source-sheets/), for a softer look and a
+// smaller download. All frame coordinates below stay in the originals' pixels: times KT_FILE for the files,
+// times KTB for the copies baked at load.
+const KT_FILE=.5;
+let KTB=KT_FILE;
+function ktBake(img,rows){const b=KTB/KT_FILE,c=mk(Math.round(img.width*b),Math.round(img.height*b)),g=c.getContext('2d'),h=(rows||img.height/KT_FILE)*KT_FILE;
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.drawImage(img,0,h,img.width,img.height-h,0,h*b,c.width,c.height-h*b);
   g.filter=KT_LOOK;g.drawImage(img,0,0,img.width,h,0,0,c.width,h*b);return c}
@@ -900,6 +904,8 @@ let duckKey=0;
 const map={ArrowUp:'u',KeyW:'u',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'f',KeyJ:'f',KeyK:'f'};
 addEventListener('keydown',e=>{
   padOn=0;
+  // Alt+Enter: windowed / fullscreen (the desktop app normally catches it first; this is the fallback)
+  if(e.altKey&&(e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();if(!e.repeat)window.desktop?.toggleFullScreen?.();return}
   if(e.code==='Escape'&&!e.repeat){e.preventDefault();
     if(S.mode==='play')paused^=1;else if(S.mode==='title')quit();else S=fresh('title');return}
   if(paused){if(e.code==='Enter')paused=0;if(e.code==='KeyQ'){paused=0;S=fresh('title')}e.preventDefault();return}
