@@ -120,8 +120,6 @@ function whiteOf(img){const c=mk(img.width,img.height),g=c.getContext('2d');g.dr
 function mirrorPair(img){const c=mk(img.width*2,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.translate(img.width*2,0);g.scale(-1,1);g.drawImage(img,0,0);return c}
 function prepArt(){
   ART.k=IMG['knight.png'];ART.kW=whiteOf(ART.k);ART.kp=IMG['kpow.png'];ART.dk=IMG['Duck-Special.png'];ART.df=IMG['Duck-Fire.png'];ART.burn=IMG['Grimcap-Burn.png'];
-  {const c=mk(13,8),d=mk(13,8),e=d.getContext('2d');c.getContext('2d').drawImage(ART.dk,22,19,13,8,0,0,13,8);   // just the duck, not the helmet
-    e.filter='grayscale(1) brightness(.55)';e.drawImage(c,0,0);ART.duckOn=c;ART.duckOff=d}   // not yet earned: a grey duck
   ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
@@ -661,16 +659,16 @@ function draw(){
   for(let i=0;i<3;i++)heart(6+i*10,6,i<S.hp);
   txt(cx,'SCORE '+S.score,W-6,6,'#ffd23f',8,'right');
   txt(cx,'BEST '+best,W-6,17,'#eaf5e4',6,'right');
-  // duck meter under the hearts: one duck fills in for each charged slam that hits;
-  // the newest pops in, and all three glow when the duck is ready
-  if(S.mode==='play'){const full=S.duckReady?DUCK_NEED:S.ducks,glow=S.duckReady&&(Date.now()/300|0)%2;
-    cx.save();cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
-    for(let i=0;i<DUCK_NEED;i++){const on=i<full,bump=on&&i===full-1?Math.max(0,1-(S.clock-(S.duckAt??-9))/.3):0,s=1+bump*.6;
-      const w=8.5*s,h=5.25*s,x=6+i*10+3.5-w/2,y=15+2.6-h/2;
-      if(glow){cx.globalAlpha=.45;cx.fillStyle='#ffe36b';cx.beginPath();cx.ellipse(x+w/2,y+h/2,w*.62,h*.62,0,0,7);cx.fill();cx.globalAlpha=1}
-      cx.globalAlpha=on?1:.7;cx.drawImage(on?ART.duckOn:ART.duckOff,x,y,w,h);cx.globalAlpha=1}
-    cx.restore();
-    if(S.duckReady)txt(cx,padOn?'Y':'X',36,15,glow?'#fff2a8':'#ffd23f',6)}
+  // duck meter under the hearts: a bar of three yellow segments, one for each charged slam that hits;
+  // a new segment flashes as it fills, and the whole bar pulses when the duck is ready
+  if(S.mode==='play'){const full=S.duckReady?DUCK_NEED:S.ducks,pulse=S.duckReady&&(Date.now()/300|0)%2;
+    const x0=6,y0=15,sw=8,gap=1.5;
+    cx.fillStyle='#0b1d16';cx.fillRect(x0-1,y0-1,DUCK_NEED*sw+(DUCK_NEED-1)*gap+2,5);   // dark backing
+    for(let i=0;i<DUCK_NEED;i++){const x=x0+i*(sw+gap),on=i<full,
+        flash=on&&i===full-1?Math.max(0,1-(S.clock-(S.duckAt??-9))/.3):0;
+      cx.fillStyle=on?(flash>0||pulse?'#fff2a8':'#ffd23f'):'#1f3a30';cx.fillRect(x,y0,sw,3);
+      if(on){cx.fillStyle=pulse?'#ffffff':'#fff2a8';cx.fillRect(x,y0,sw,1);cx.fillStyle='#c99a10';cx.fillRect(x,y0+2,sw,1)}}   // light top, darker bottom edge
+    if(S.duckReady)txt(cx,padOn?'Y':'X',x0+DUCK_NEED*(sw+gap)+1,y0-1,pulse?'#fff2a8':'#ffd23f',5)}
   if(S.mode==='play')txt(cx,'AREA '+(S.sec+1),W/2,6,'#eaf5e4',6,'center');
   const blinkOn=(Date.now()/450|0)%2;
   if(S.mode==='title'){
