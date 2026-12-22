@@ -732,6 +732,11 @@ function drawWind(){const p=S.p;if(!(p.duck>=0))return;
 function drawDuck(i){
   const p=S.p;cx.save();cx.translate(p.x-S.cam,GY+FOOT-p.y);cx.scale(p.face*HKD,HKD);
   cx.drawImage(ART.dk,(i%9)*64,(i/9|0)*64,64,64,-27,-58,64,64);
+  cx.restore();
+}
+// the flame is drawn in its own pass, after the enemies, so it washes over whatever it hits
+function drawDuckFire(){
+  const p=S.p;if(!(p.duck>=0))return;cx.save();cx.translate(p.x-S.cam,GY+FOOT-p.y);cx.scale(p.face*HKD,HKD);
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames){const [mx,my]=DUCK.fire.mouth[fi];
     // a fanning toad ahead blows the flame back: it comes out shorter, bunches up taller and curls upward
@@ -775,6 +780,7 @@ function draw(){
   list.filter(z=>z.st==='ko').forEach(drawZ);
   drawKnight();drawWind();
   list.filter(z=>z.st!=='ko').forEach(drawZ);
+  drawDuckFire();
   tiled(ART.tufts,1,GTOP+FOOT-.4,ART.tufts.width*TS,ART.tufts.height*TS); // a row of grass blades in front of the feet
   drawFront();
   cx.imageSmoothingEnabled=false;
