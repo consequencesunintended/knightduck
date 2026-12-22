@@ -69,7 +69,10 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
 // desktop build: the Electron app sets window.desktop; ?desktop shows the same view in a browser
 const DESKTOP=!!window.desktop||/[?&]desktop\b/.test(location.search);
 if(DESKTOP)document.documentElement.classList.add('desktop');
-const W=256,H=144,GY=101;let SC=4;   // world size, ground line, canvas scale
+const W=256,H=144,GY=101;let SC=4;   // the screen's size in layout units (also one area's width), ground line, canvas scale
+// Camera zoom: under 1 shows more of the world (VW x VH units) with everything smaller. The ground stays at the
+// bottom of the screen; the extra room is more sky above (from Y0) and more forest ahead. The HUD isn't zoomed.
+const ZOOM=.8,VW=W/ZOOM,VH=H/ZOOM,Y0=H-VH;
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 cv.width=W*SC;cv.height=H*SC;
 // on desktop, draw at the screen's real resolution rather than stretching 1024x576
@@ -130,7 +133,7 @@ function prepArt(){
   // the slug's softer colours are baked in once here: a filter on every frame was its biggest drawing cost
   // ...and at the size it's shown on this screen when that's smaller than the sheets (the browser version, small screens),
   // which saves memory and drawing time with no visible change; on big screens the sheets stay full size
-  KTB=Math.min(KT_FILE,HK*Math.max(SC,DESKTOP?screen.height*devicePixelRatio/H:SC));
+  KTB=Math.min(KT_FILE,HK*ZOOM*Math.max(SC,DESKTOP?screen.height*devicePixelRatio/H:SC));
   ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
   for(const F of [KTF,KBF])for(const b of F)for(let j=0;j<6;j++)b[j]*=KTB;   // the character sheet's frame boxes
   for(const [,fr] of ROWS)for(const x of fr)if(x.a==='kt'||x.a==='kt2'||x.a==='kb')x.k/=KTB;
@@ -142,7 +145,7 @@ function prepArt(){
 }
 // smoothing for a sprite drawn k world units per sheet pixel: when it is enlarged on screen the cheap filter
 // looks the same as the best one and draws over twice as fast; when shrunk, the better one avoids shimmer
-function smooth(g,k){g.imageSmoothingEnabled=true;g.imageSmoothingQuality=g!==cx?'high':Math.abs(k)*SC>=1?'low':'medium'}
+function smooth(g,k){g.imageSmoothingEnabled=true;g.imageSmoothingQuality=g!==cx?'high':Math.abs(k)*SC*ZOOM>=1?'low':'medium'}
 function spr(g,atlas,F,i,x,y,flip,k){const f=F[i];g.save();g.translate(x,y);g.scale(flip*k,k);smooth(g,k);
   g.drawImage(atlas,f[0],f[1],f[2],f[3],-f[4],-f[5],f[2],f[3]);g.restore()}
 
@@ -296,7 +299,7 @@ function hitZone(x0,x1,dmg,kb){
     n++;z.hp-=z.toad||z.kettle?Math.min(dmg,4):dmg;   // toads are tough: a power slam only takes half
     z.hit=.12;z.kb=z.toad||z.kettle?0:(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
     burst(z.x,GY-12,8,z.toad?TOADBITS:z.kettle?KETTLEBITS:SPORE,80);
-    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad||z.kettle?25:z.kind?20:10;if(z.toad||z.kettle)z.kb=0;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
+    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad||z.kettle?25:z.kind?20:10;if(z.toad||z.kettle)z.kb=0;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,Y0+50,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
     else if(z.toad)toadHit(z);
     else if(z.kettle)kettleHit(z);   // too heavy to stagger: a hit only cancels its tongue wind-up
     else{z.st='hurt';z.t=0}}
@@ -333,7 +336,7 @@ function updDuck(dt){
     if(z.toad)continue;   // toads don't burn; the squeezed flame stops well short of them
     if(z.kettle){if(z.st!=='ko'&&z.st!=='fuse'&&z.st!=='boom'&&rel>Math.min(-4,back)&&rel<front)kettleLight(z);continue}   // kettles don't burn: they boil over
     if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
-      if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
+      if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,Y0+50,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
   if(p.duck>=DUCK_END)p.duck=-1;
 }
 function hurtKnight(from){
@@ -460,7 +463,7 @@ function hitBlooms(x0,x1){
     if(!P.need()){burst(b.x,GY-12,4,P.bits,40,.6);continue}   // not needed right now: it just shivers, save it for later
     b.st='break';b.at=S.clock;P.give(b)}}
 function drawBlooms(){
-  for(const b of S.blooms){const x=b.x-S.cam;if(x<-30||x>W+30)continue;const P=PICK[b.kind||'heart'],k=P.k;
+  for(const b of S.blooms){const x=b.x-S.cam;if(x<-30||x>VW+30)continue;const P=PICK[b.kind||'heart'],k=P.k;
     shadow(x,GY,7*k/.38,0,b.st==='idle'?1:.6);
     const f=bloomFrame(b),sx=(f%9)*96,sy=(f/9|0)*96;
     cx.save();
@@ -496,7 +499,7 @@ function kettleBoom(z){
   S.shake=12;snd(60,.7,'sawtooth',.12,30);snd(140,.5,'square',.06,40);
   burst(cx0,GY-cy0,30,['#ffd23a','#ff8a2a','#e8443a','#fff2a8'],180,1);
   pop(z.x,GY-60,'KABOOM!','#ff8a2a');
-  if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}S.score+=25;
+  if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,Y0+50,'AREA CLEAR! +1','#ffd23a')}S.score+=25;
   // the knight loses a heart if any part of him is inside the ring (even mid-duck)
   if(inBlast(cx0,cy0,p.x-5,p.x+5,p.y,p.y+21)){p.duck=-1;hurtKnight(cx0);if(p.inv>0)p.kb=(p.x>cx0?1:-1)*150}
   // every other enemy touching the ring dies; other kettleslugs start to boil (a chain reaction)
@@ -506,7 +509,7 @@ function kettleBoom(z){
     if(o.kettle){if(o.st!=='fuse')kettleLight(o,1);continue}
     o.hp=0;o.hit=.12;o.st='ko';o.t=0;o.kb=0;burst(o.x,GY-12,8,o.toad?TOADBITS:SPORE,90);
     if(o.toad)toadDie(o);else{o.burn=1;o.vy=Math.min(0,o.vy||0)}S.score+=o.toad?25:o.kind?20:10;
-    if(--S.left[o.home]===0){if(S.hp<3)S.hp++;pop(o.x,40,'AREA CLEAR! +1','#ffd23a')}}
+    if(--S.left[o.home]===0){if(S.hp<3)S.hp++;pop(o.x,Y0+50,'AREA CLEAR! +1','#ffd23a')}}
 }
 function updKettle(z,dt){
   const p=S.p,dx=p.x-z.x;
@@ -715,9 +718,9 @@ function update(dt){
   p.inv=Math.max(0,p.inv-dt);
   // camera and areas
   // the camera simply follows you; the forest goes on as far as you walk
-  p.x=Math.max(10,p.x);S.cam=Math.max(0,p.x-W*.4);
-  const ns=Math.floor(p.x/W);if(ns>S.sec){S.sec=ns;pop(S.cam+W/2,40,'AREA '+(ns+1),'#ffd23a')}
-  for(let i=Math.floor(S.cam/W);i<=Math.floor((S.cam+W+40)/W);i++)if(!S.spawned[i])spawnArea(i);
+  p.x=Math.max(10,p.x);S.cam=Math.max(0,p.x-VW*.4);
+  const ns=Math.floor(p.x/W);if(ns>S.sec){S.sec=ns;pop(S.cam+VW/2,Y0+50,'AREA '+(ns+1),'#ffd23a')}
+  for(let i=Math.floor(S.cam/W);i<=Math.floor((S.cam+VW+40)/W);i++)if(!S.spawned[i])spawnArea(i);
   S.zs=S.zs.filter(z=>z.hi>S.cam-W*1.5); // brutes left far behind are gone
   S.zs.forEach(z=>updZ(z,dt));
   // keep brutes from stacking on top of each other
@@ -734,31 +737,31 @@ function txt(g,s,x,y,c,size,align){
 }
 function heart(x,y,on){cx.fillStyle=on?'#e8343f':'#1f3a30';
   [[1,0,2,1],[4,0,2,1],[0,1,7,2],[1,3,5,1],[2,4,3,1],[3,5,1,1]].forEach(([a,b,w,h])=>cx.fillRect(x+a,y+b,w,h))}
-function tiled(img,par,y,w,h){const off=((S.cam*par)%w+w)%w;for(let x=-off;x<W;x+=w)cx.drawImage(img,x,y,w+.3,h)}
+function tiled(img,par,y,w,h){const off=((S.cam*par)%w+w)%w;for(let x=-off;x<VW;x+=w)cx.drawImage(img,x,y,w+.3,h)}
 const FLIES=Array.from({length:28},(_,i)=>({x:i*14.7%400,y:24+((i*37)%60),ph:i*1.7}));
 const hash=k=>{const s=Math.sin(k*127.1+311.7)*43758.5453;return s-Math.floor(s)};
 function drawWorld(){
   cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
   // your painted backdrop: sky, swirls, towers and misty forest (slow)
-  tiled(ART.far,.2,0,ART.far.width*H/ART.far.height,H);
+  tiled(ART.far,.2,Y0,ART.far.width*VH/ART.far.height,VH);   // stretched to fill the zoomed-out view
   // fireflies
   for(const f of FLIES){const x=((f.x-S.cam*.6)%400+400)%400-72,y=f.y+Math.sin(S.clock*1.3+f.ph)*3,a=.55+.45*Math.sin(S.clock*3+f.ph);
     cx.fillStyle=`rgba(255,236,120,${.25*a})`;cx.fillRect(x-1,y-1,2.5,2.5);cx.fillStyle=`rgba(255,250,190,${a})`;cx.fillRect(x,y,.75,.75)}
   // this area's trees, ruins and plants, then the mossy ledge, the pool and the waterfalls
-  const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1)];if(a0>0)as.unshift(area(a0-1));
+  const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
   for(const a of as)for(const q of a.big)q.kit?kitTree(q.kit,q.x-S.cam):(blit(q.n,q.x-S.cam,GY+3,PS,q.flip),propLights(q));
   for(const a of as)for(const q of a.small)item(q,GY+2,IS);
   tiled(ART.water,1,WTOP,ART.water.width*.3,ART.water.height*.3);
-  for(let i=Math.max(0,a0-1);i<=a0+1;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
-    cx.save();cx.beginPath();cx.rect(x0,0,W,H);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
+  for(let i=Math.max(0,a0-1);i<=a0+2;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
+    cx.save();cx.beginPath();cx.rect(x0,Y0,W,VH);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
   tiled(ART.ground,1,GTOP,ART.ground.width*TS,ART.ground.height*TS);
   for(const a of as)for(const f of a.falls)waterfall(f,f.x-S.cam);
   for(const a of as)for(const q of a.plats)blit(q.n,q.x-S.cam,q.y-LTOP[q.n]*TS+LV[q.n][3]*TS,TS);
 }
 function drawFront(){
-  const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1)];if(a0>0)as.unshift(area(a0-1));
+  const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
   for(const a of as)for(const q of a.front)item(q,GY+6,.16);
-  for(const a of as)for(const q of a.hang)item(q,q.y,.3,1);
+  for(const a of as)for(const q of a.hang)item(q,q.y+Y0,.3,1);   // vines hang from the top of the screen
 }
 const FOOT=1.95; // feet rest in the grass tufts; a strip of tufts is drawn again in front of them
 // soft oval shadow: rx is its half-width on the ground, up how high the body is above it (shrinks and fades as you rise)
@@ -818,7 +821,7 @@ function drawZ(z){
 function draw(){
   const p=S.p;
   cx.setTransform(SC,0,0,SC,0,0);
-  cx.save();
+  cx.save();cx.scale(ZOOM,ZOOM);cx.translate(0,-Y0);
   if(S.shake&&!paused)cx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
   drawWorld();
   const list=S.zs.slice().sort((a,b)=>(a.st==='ko')-(b.st==='ko'));
