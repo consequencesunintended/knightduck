@@ -1,11 +1,9 @@
-# Builds the desktop game for Windows, macOS and Linux (run it from the Actions tab,
-# or push a tag like v0.1.0). Download the results from the run's Artifacts section.
+# Test builds of the desktop game for Windows, macOS and Linux (run it from the Actions tab).
+# Download the results from the run's Artifacts section. Releases are made by release.yml.
 name: Desktop builds
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 jobs:
   build:

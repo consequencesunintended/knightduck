@@ -1,0 +1,84 @@
+# Makes a GitHub release with the Windows game:
+#   - KnightDuck-<version>-portable.exe: one file, double-click to play
+#   - KnightDuck-<version>-windows.zip: the unpacked game folder (unzip, run KnightDuck.exe)
+#
+# Start it either way:
+#   - Actions tab > Release > Run workflow, and type a version such as 0.2.0
+#     (leave it empty to use the version in package.json)
+#   - or push a tag such as v0.2.0
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.2.0 (empty = the version in package.json)'
+        required: false
+        default: ''
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # to create the tag and the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Work out the version
+        id: v
+        env:
+          INPUT: ${{ github.event.inputs.version }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then v="${GITHUB_REF_NAME#v}"
+          elif [ -n "$INPUT" ]; then v="${INPUT#v}"
+          else v="$(node -p "require('./package.json').version")"; fi
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then echo "::error::'$v' is not a version like 0.2.0"; exit 1; fi
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] && git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "::error::Release v$v already exists. Pick a new version number."; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          npm version "$v" --no-git-tag-version --allow-same-version   # stamps the version into the .exe
+
+      - run: npm ci
+
+      - name: Build
+        run: npx electron-builder --win portable zip --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Name the files
+        run: |
+          v=${{ steps.v.outputs.version }}
+          mkdir out
+          mv dist/*.exe "out/KnightDuck-$v-portable.exe"
+          mv dist/*.zip "out/KnightDuck-$v-windows.zip"
+          ls -la out
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.v.outputs.version }}
+          gh release create "v$v" out/* \
+            --target "$GITHUB_SHA" \
+            --title "Knight & Duck v$v" \
+            --notes "Windows build of Knight & Duck v$v.
+
+          - **KnightDuck-$v-portable.exe**: one file, double-click to play.
+          - **KnightDuck-$v-windows.zip**: the game folder. Unzip it anywhere and run KnightDuck.exe (starts faster than the portable one).
+
+          The game isn't code-signed yet, so Windows may show a SmartScreen warning: click **More info**, then **Run anyway**." \
+            --generate-notes

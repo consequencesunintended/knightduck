@@ -43,7 +43,11 @@ spark.</p>
 
 ## Play
 
-The game is a single page, `index.html`, with no build step. Some browsers block images on
+**Windows:** download the latest `KnightDuck-…-portable.exe` from
+[Releases](https://github.com/consequencesunintended/knightduck/releases/latest) and double-click it.
+The game isn't code-signed yet, so Windows may show a SmartScreen warning: click *More info*, then *Run anyway*.
+
+**In a browser:** the game is a single page, `index.html`, with no build step. Some browsers block images on
 `file://` pages, so serve the folder:
 
 ```bash
@@ -76,6 +80,21 @@ npm start
 ```
 
 Building, and putting it on Steam step by step, is in [docs/STEAM.md](docs/STEAM.md).
+
+### Making a release
+
+The **Release** workflow builds the Windows game and publishes it on the Releases page as a
+one-file portable `.exe` and a `.zip` of the game folder. Start it either way:
+
+- **Actions** tab → **Release** → **Run workflow**, and type a new version such as `0.2.0`
+  (leave it empty to use the version in `package.json`).
+- Or push a version tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+Each version can be released once; a run with a version that already has a release stops with an error.
 
 ## Folders
 
