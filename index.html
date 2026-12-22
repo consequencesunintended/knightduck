@@ -120,6 +120,8 @@ function whiteOf(img){const c=mk(img.width,img.height),g=c.getContext('2d');g.dr
 function mirrorPair(img){const c=mk(img.width*2,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.translate(img.width*2,0);g.scale(-1,1);g.drawImage(img,0,0);return c}
 function prepArt(){
   ART.k=IMG['knight.png'];ART.kW=whiteOf(ART.k);ART.kp=IMG['kpow.png'];ART.dk=IMG['Duck-Special.png'];ART.df=IMG['Duck-Fire.png'];ART.burn=IMG['Grimcap-Burn.png'];
+  {const c=mk(13,8),d=mk(13,8),e=d.getContext('2d');c.getContext('2d').drawImage(ART.dk,22,19,13,8,0,0,13,8);   // just the duck, not the helmet
+    e.filter='grayscale(1) brightness(.55)';e.drawImage(c,0,0);ART.duckOn=c;ART.duckOff=d}   // not yet earned: a grey duck
   ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
@@ -530,7 +532,7 @@ function update(dt){
     // the slam: everything in front of you, and close behind, is knocked out
     if(was<SLAM_T&&p.pw>=SLAM_T){const n=hitZone(p.x-p.face*26,p.x+p.face*46,99,190);
       // only a slam that lands on a brute counts toward the duck
-      if(n&&!S.duckReady){if(++S.ducks>=DUCK_NEED){S.ducks=0;S.duckReady=1;pop(p.x,GY-60,'DUCK READY!','#ffd23a');snd(990,.12,'square',.05,1480);snd(1320,.2,'square',.05,1760)}else pop(p.x,GY-60,'DUCK '+S.ducks+'/'+DUCK_NEED,'#ffe9a8')}
+      if(n&&!S.duckReady){S.duckAt=S.clock;if(++S.ducks>=DUCK_NEED){S.ducks=0;S.duckReady=1;pop(p.x,GY-60,'DUCK READY!','#ffd23a');snd(990,.12,'square',.05,1480);snd(1320,.2,'square',.05,1760)}else pop(p.x,GY-60,'DUCK '+S.ducks+'/'+DUCK_NEED,'#ffe9a8')}
       for(let i=-1;i<=1;i+=2)for(let k=0;k<14;k++)S.parts.push({x:p.x+p.face*20+i*(4+k*3),y:GY-1,vx:i*(70+k*16),vy:-50-Math.random()*70,l:.55,c:DUST[k%3]});
       burst(p.x+p.face*24,GY-6,26,SPARK,170);S.shake=12;pop(p.x+p.face*20,GY-48,'MEGA BONK!','#ffd23a');snd(45,.7,'sawtooth',.14,20);snd(120,.3,'square',.08,30)}
     if(p.pw>=PW_END)p.pw=-1}
@@ -659,11 +661,16 @@ function draw(){
   for(let i=0;i<3;i++)heart(6+i*10,6,i<S.hp);
   txt(cx,'SCORE '+S.score,W-6,6,'#ffd23f',8,'right');
   txt(cx,'BEST '+best,W-6,17,'#eaf5e4',6,'right');
-  // duck meter: one pip per charged slam; blinks when the duck is ready
-  if(S.mode==='play'){const on=S.duckReady;cx.save();cx.imageSmoothingEnabled=true;
-    cx.globalAlpha=on&&(Date.now()/300|0)%2?1:on?.75:.85;cx.drawImage(ART.dk,20,15,15,12,5,17,15,12);cx.restore();
-    if(on)txt(cx,'X',23,20,'#ffd23f',6);
-    else for(let i=0;i<DUCK_NEED;i++){cx.fillStyle=i<S.ducks?'#ffd23f':'#1f3a30';cx.fillRect(23+i*5,22,3,3)}}
+  // duck meter under the hearts: one duck fills in for each charged slam that hits;
+  // the newest pops in, and all three glow when the duck is ready
+  if(S.mode==='play'){const full=S.duckReady?DUCK_NEED:S.ducks,glow=S.duckReady&&(Date.now()/300|0)%2;
+    cx.save();cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+    for(let i=0;i<DUCK_NEED;i++){const on=i<full,bump=on&&i===full-1?Math.max(0,1-(S.clock-(S.duckAt??-9))/.3):0,s=1+bump*.6;
+      const w=8.5*s,h=5.25*s,x=6+i*10+3.5-w/2,y=15+2.6-h/2;
+      if(glow){cx.globalAlpha=.45;cx.fillStyle='#ffe36b';cx.beginPath();cx.ellipse(x+w/2,y+h/2,w*.62,h*.62,0,0,7);cx.fill();cx.globalAlpha=1}
+      cx.globalAlpha=on?1:.7;cx.drawImage(on?ART.duckOn:ART.duckOff,x,y,w,h);cx.globalAlpha=1}
+    cx.restore();
+    if(S.duckReady)txt(cx,padOn?'Y':'X',36,15,glow?'#fff2a8':'#ffd23f',6)}
   if(S.mode==='play')txt(cx,'AREA '+(S.sec+1),W/2,6,'#eaf5e4',6,'center');
   const blinkOn=(Date.now()/450|0)%2;
   if(S.mode==='title'){
