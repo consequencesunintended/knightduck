@@ -53,7 +53,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span><kbd>Space</kbd> or <kbd>J</kbd> smash</span>
     <span>Smash in mid-air to ground pound</span>
     <span>Hold <kbd>Space</kbd> to wind up and spin, release when charged for a power slam</span>
-    <span>Keep walking right, or clear an area for a heart</span>
+    <span>Keep walking right, or clear an area for a heart. Smash a heart bloom when you're hurt to heal</span>
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
     <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
@@ -86,7 +86,7 @@ const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/k
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
   'toad.png':'assets/enemies/milltoad/milltoad.png',
-  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png'};
+  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png'};
 
 // ---------- extra enemy types ----------
 // Any enemy drawn in the standard sheet layout (docs/ENEMY-GUIDE.md) plays here from one line:
@@ -125,7 +125,7 @@ function prepArt(){
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
   ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
-  ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];
+  ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
   {const g0=ART.ground,c=mk(g0.width,LTOP.ground+1),gg=c.getContext('2d');gg.drawImage(g0,0,0);ART.tufts=c} // just the grass tufts along the top of the ledge
 }
@@ -222,7 +222,7 @@ function waterfall(f,x){
 // ================= state =================
 let best=0;try{best=+localStorage.getItem('laststand-best')||0}catch(e){}
 let S;
-function fresh(mode){return{v:10,mode,score:0,hp:3,ducks:0,duckReady:0,clock:0,shake:0,cam:0,sec:0,spawned:{},left:{},
+function fresh(mode){return{v:10,mode,score:0,hp:3,ducks:0,duckReady:0,clock:0,shake:0,cam:0,sec:0,spawned:{},left:{},blooms:[],
   p:{x:70,y:0,vy:0,on:0,land:0,face:1,inv:0,atk:-1,pound:0,impact:0,walk:0,dead:0,dust:0,kb:0},zs:[],parts:[],pops:[]}}
 const keys={};let jb=0,ab=0;
 let ac;
@@ -282,6 +282,7 @@ function hitZone(x0,x1,dmg,kb){
     if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad?25:z.kind?20:10;if(z.toad)toadDie(z);if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
     else if(z.toad)toadHit(z);   // too heavy to stagger: a hit only cancels its tongue wind-up
     else{z.st='hurt';z.t=0}}
+  hitBlooms(x0,x1);
   return n;
 }
 function slam(){
@@ -412,6 +413,31 @@ function drawToad(z){
   spr(cx,z.hit>0&&z.st!=='ko'&&z.st!=='hurt'?ART.toadW:ART.toad,TF,fr,z.x-S.cam,GY+FOOT,-z.face,HKT);
 }
 
+// ================= heart bloom: a flower with a heart in its bud =================
+// 96x96 cells, 9 columns, stalk base at (48, 89). Frames 0-26 idle, 27-69 burst (the heart rises
+// and fades), 70-71 the empty stalk swaying.
+const BLOOM={idle:[0,27,90],brk:[27,43,65],empty:[70,71]},BK=.38;
+function bloomFrame(b){const t=S.clock-b.at;
+  if(b.st==='idle')return BLOOM.idle[0]+((S.clock+b.x*.013)*1000/BLOOM.idle[2]|0)%BLOOM.idle[1];
+  if(b.st==='break'){const f=t*1000/BLOOM.brk[2]|0;if(f<BLOOM.brk[1])return BLOOM.brk[0]+f;b.st='empty'}
+  return (S.clock/.4|0)%2?70:71}
+function hitBlooms(x0,x1){
+  for(const b of S.blooms){if(b.st!=='idle'||b.x<Math.min(x0,x1)-8||b.x>Math.max(x0,x1)+8)continue;
+    if(S.hp>=3){burst(b.x,GY-12,4,['#ff9ec4','#fff0f6'],40,.6);continue}   // hearts full: it just shivers, save it for later
+    b.st='break';b.at=S.clock;S.hp++;
+    burst(b.x,GY-12,16,['#e8345f','#ff7aa8','#ffd0e2','#8fb83a'],90,.9);
+    pop(b.x,GY-40,'+1 HEART','#ff7aa8');snd(660,.1,'triangle',.06,880);snd(990,.25,'triangle',.05,1320)}}
+function drawBlooms(){
+  for(const b of S.blooms){const x=b.x-S.cam;if(x<-30||x>W+30)continue;
+    shadow(x,GY,7,0,b.st==='idle'?1:.6);
+    const f=bloomFrame(b),sx=(f%9)*96,sy=(f/9|0)*96;
+    cx.save();
+    if(b.st==='idle'){const gy=GY-15,gr=cx.createRadialGradient(x,gy,1,x,gy,16);   // a soft pink glow so it stands out
+      cx.globalAlpha=.5+.2*Math.sin(S.clock*3+b.x);gr.addColorStop(0,'rgba(255,120,170,.7)');gr.addColorStop(1,'rgba(255,120,170,0)');
+      cx.fillStyle=gr;cx.fillRect(x-16,gy-16,32,32);cx.globalAlpha=1}
+    cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+    cx.drawImage(ART.bloom,sx,sy,96,96,x-48*BK,GY+FOOT-89*BK,96*BK,96*BK);cx.restore()}}
+
 function spawnArea(i){
   S.spawned[i]=1;const r=rng(i*977+5),n=i===0?2:Math.min(5,2+Math.floor(i/2)),lo=i*W+12,hi=(i+1)*W-12,from=i===0?130:lo+30;
   S.left[i]=n;
@@ -420,6 +446,9 @@ function spawnArea(i){
       sp:scout?30:16+Math.min(10,i*1.5),hit:0,kb:0,cd:.4+Math.random()*.6,seed:Math.random()*5};
     for(const t of ENEMY_TYPES)if(i>=t.from&&Math.random()<t.chance){z.type=t.name;z.kind=0;z.hp=t.hp;z.sp=t.speed+Math.min(8,i);break}
     S.zs.push(z)}
+  // a heart bloom in every other area: smash it to win back a lost heart
+  S.blooms=S.blooms.filter(b=>b.x>S.cam-W);
+  if(i%2===1)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0});
   const toads=i>=4?2:i>=1?1:0;S.left[i]+=toads;   // milltoads from the second area on
   for(let k=0;k<toads;k++){const x=lo+60+(k+.5)*(hi-lo-80)/toads+(r()-.5)*30;
     S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:TOAD_HP,kind:0,toad:1,sp:0,hit:0,kb:0,cd:1,seed:Math.random()*5})}
@@ -646,6 +675,7 @@ function draw(){
   if(S.shake&&!paused)cx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
   drawWorld();
   const list=S.zs.slice().sort((a,b)=>(a.st==='ko')-(b.st==='ko'));
+  drawBlooms();
   list.filter(z=>z.st==='ko').forEach(drawZ);
   drawKnight();drawWind();
   list.filter(z=>z.st!=='ko').forEach(drawZ);

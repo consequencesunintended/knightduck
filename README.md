@@ -26,6 +26,10 @@ The road is long, and it doesn't end. The Grimcaps are many. And deeper in the w
 great Milltoads sit on the path, carrying whole windmills on their backs, waiting to blow
 the last fire out.
 
+But the Hearthseed still remembers them. Here and there along the road, where its roots
+reach, a **heart bloom** pushes up through the moss. Break one open when you're wounded,
+and the forest gives a little of its life back to you.
+
 <p align="center"><img src="docs/screenshots/milltoad-fan.png" alt="A Milltoad turns on its windmill and blows the duck's fire back short" width="100%"></p>
 <p align="center"><i>Swing hard. Charge your hammer. When the duck is ready, let it burn.</i></p>
 
@@ -87,7 +91,7 @@ assets/                    what the game loads
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
     milltoad/              the Milltoad: your three sheets combined (192x96 cells), clips in milltoad.json
   fonts/                   Press Start 2P, bundled so the game works offline
-  level/                   backdrop, level atlas (tiles, props, trees) and animated items
+  level/                   backdrop, level atlas (tiles, props, trees), animated items and the heart bloom
 source-sheets/             the original art, kept untouched, for re-cutting
   knight/  enemies/grimcap/  enemies/milltoad/  level/  reference/
 docs/ENEMY-GUIDE.md        how to draw and add a new enemy
