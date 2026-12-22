@@ -1,0 +1,154 @@
+{
+  "columns": 9,
+  "units": "pixels and milliseconds, zero based frames",
+  "sheets": {
+    "kettleslug-standard-234.webp": {
+      "cell": [
+        768,
+        384
+      ],
+      "pivot": [
+        592,
+        360
+      ],
+      "clips": {
+        "idle": {
+          "start": 0,
+          "count": 27,
+          "ms": 90,
+          "loop": true
+        },
+        "crawl": {
+          "start": 27,
+          "count": 18,
+          "ms": 75,
+          "loop": true
+        },
+        "steam": {
+          "start": 45,
+          "count": 27,
+          "ms": 65,
+          "loop": false,
+          "hitboxes": {
+            "9": [
+              260,
+              191,
+              248,
+              76
+            ],
+            "10": [
+              184,
+              191,
+              328,
+              76
+            ],
+            "11": [
+              100,
+              191,
+              412,
+              76
+            ],
+            "12": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "13": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "14": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "15": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "16": [
+              100,
+              191,
+              412,
+              76
+            ],
+            "17": [
+              184,
+              191,
+              328,
+              76
+            ],
+            "18": [
+              260,
+              191,
+              248,
+              76
+            ],
+            "19": [
+              344,
+              191,
+              164,
+              76
+            ]
+          }
+        }
+      }
+    },
+    "kettleslug-hurt-death-234.webp": {
+      "cell": [
+        768,
+        384
+      ],
+      "pivot": [
+        592,
+        360
+      ],
+      "clips": {
+        "hurt": {
+          "start": 0,
+          "count": 9,
+          "ms": 65,
+          "loop": false
+        },
+        "death": {
+          "start": 9,
+          "count": 27,
+          "ms": 80,
+          "loop": false
+        }
+      }
+    },
+    "kettleslug-fire-234.webp": {
+      "cell": [
+        768,
+        640
+      ],
+      "pivot": [
+        384,
+        528
+      ],
+      "clips": {
+        "fire": {
+          "start": 0,
+          "count": 54,
+          "ms": 50,
+          "loop": false,
+          "blastFrame": 20,
+          "warningMs": 1000,
+          "centerOffset": [
+            20,
+            -124
+          ],
+          "radius": 304,
+          "lethal": true
+        }
+      }
+    }
+  }
+}

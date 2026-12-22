@@ -1,21 +1,154 @@
 {
-  "name": "Kettleslug",
-  "notes": "A slug carrying a teapot. Walks very slowly, blasts hot smoke. Fire doesn't burn it: it heats up and explodes, hurting the knight and every enemy in the blast ring.",
-  "facing": "left",
-  "sheetScale": "the sheets are 2000px wide: every cell, pivot and x below is in 1728px units, multiply by 2000/1728",
+  "columns": 9,
+  "units": "pixels and milliseconds, zero based frames",
   "sheets": {
-    "kettleslug.webp":            {"cell": [192, 96],  "pivot": [146, 90], "columns": 9},
-    "kettleslug-hurt-death.webp": {"cell": [192, 96],  "pivot": [146, 90], "columns": 9},
-    "kettleslug-boom.webp":       {"cell": [192, 160], "pivot": [94, 132], "columns": 9, "blastCentre": [102, 132], "blastRadius": 77}
-  },
-  "animations": {
-    "idle":   {"sheet": "kettleslug.webp", "start": 0,  "count": 27, "frameMs": 100},
-    "walk":   {"sheet": "kettleslug.webp", "start": 27, "count": 18, "frameMs": 110},
-    "smoke":  {"sheet": "kettleslug.webp", "start": 45, "count": 27, "windUp": [0, 6], "active": [8, 19],
-               "smokeTipX": [null,null,null,null,null,null,null,null,79,60,43,19,18,18,20,22,21,42,62,82,null,null,null,null,null,null,null]},
-    "hurt":   {"sheet": "kettleslug-hurt-death.webp", "start": 0, "count": 9, "frameMs": 70},
-    "death":  {"sheet": "kettleslug-hurt-death.webp", "start": 9, "count": 27, "frameMs": 80},
-    "fuse":   {"sheet": "kettleslug-boom.webp", "start": 0,  "count": 20, "frameMs": 85},
-    "boom":   {"sheet": "kettleslug-boom.webp", "start": 20, "count": 30, "blastFrame": 1}
+    "kettleslug-standard-234.webp": {
+      "cell": [
+        768,
+        384
+      ],
+      "pivot": [
+        592,
+        360
+      ],
+      "clips": {
+        "idle": {
+          "start": 0,
+          "count": 27,
+          "ms": 90,
+          "loop": true
+        },
+        "crawl": {
+          "start": 27,
+          "count": 18,
+          "ms": 75,
+          "loop": true
+        },
+        "steam": {
+          "start": 45,
+          "count": 27,
+          "ms": 65,
+          "loop": false,
+          "hitboxes": {
+            "9": [
+              260,
+              191,
+              248,
+              76
+            ],
+            "10": [
+              184,
+              191,
+              328,
+              76
+            ],
+            "11": [
+              100,
+              191,
+              412,
+              76
+            ],
+            "12": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "13": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "14": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "15": [
+              104,
+              191,
+              412,
+              76
+            ],
+            "16": [
+              100,
+              191,
+              412,
+              76
+            ],
+            "17": [
+              184,
+              191,
+              328,
+              76
+            ],
+            "18": [
+              260,
+              191,
+              248,
+              76
+            ],
+            "19": [
+              344,
+              191,
+              164,
+              76
+            ]
+          }
+        }
+      }
+    },
+    "kettleslug-hurt-death-234.webp": {
+      "cell": [
+        768,
+        384
+      ],
+      "pivot": [
+        592,
+        360
+      ],
+      "clips": {
+        "hurt": {
+          "start": 0,
+          "count": 9,
+          "ms": 65,
+          "loop": false
+        },
+        "death": {
+          "start": 9,
+          "count": 27,
+          "ms": 80,
+          "loop": false
+        }
+      }
+    },
+    "kettleslug-fire-234.webp": {
+      "cell": [
+        768,
+        640
+      ],
+      "pivot": [
+        384,
+        528
+      ],
+      "clips": {
+        "fire": {
+          "start": 0,
+          "count": 54,
+          "ms": 50,
+          "loop": false,
+          "blastFrame": 20,
+          "warningMs": 1000,
+          "centerOffset": [
+            20,
+            -124
+          ],
+          "radius": 304,
+          "lethal": true
+        }
+      }
+    }
   }
 }

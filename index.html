@@ -104,7 +104,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='4';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='5';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -127,7 +127,7 @@ function prepArt(){
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
   ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
-  ART.kt=IMG['kettle.webp'];ART.ktW=whiteOf(ART.kt);ART.kt2=IMG['kettle2.webp'];ART.kb=IMG['kboom.webp'];
+  ART.kt=IMG['kettle.webp'];ART.kt2=IMG['kettle2.webp'];ART.kb=IMG['kboom.webp'];
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
@@ -459,56 +459,61 @@ function drawBlooms(){
     cx.drawImage(P.img(),sx,sy,96,96,x-48*k,GY+FOOT-P.by*k,96*k,96*k);cx.restore()}}
 
 // ================= Kettleslug: a slug with a teapot for a shell =================
-// kettleslug.webp: idle 0-26, crawl 27-44, smoke 45-71 (wind-up 45-51, jet 53-64, recover 65-71);
-// kettleslug-hurt-death.webp: hurt 0-8, death 9-35 (cells 192x96, feet at 146,90, facing left);
-// kettleslug-boom.webp: fuse 0-19 (heating up inside the warning ring), blast 20-49 (cells 192x160, feet at 94,132)
-const KT={idle:[0,27,100],walk:[27,18,110],hurt:[0,9,70],death:[9,27,80],fuse:[0,20,85]},
-  KT_ATK=[110,110,110,110,120,120,130,80,70,70,70,70,70,70,70,70,70,70,70,70,90,100,100,100,100,100,110],   // ms per smoke frame
-  KT_TIP=[,,,,,,,,79,60,43,19,18,18,20,22,21,42,62,82],          // where the jet's front is, in cell px
-  KT_BOOM=[60,50,50,50,60,60,70,70,70,70,70,70,70,70,70,80,80,80,80,80,80,90,90,90,90,90,100,100,100,110],
-  KT_LEN={},KS=2000/1728,HKK=HKT*1.15,   // KS: the sheets are drawn 2000px wide, cells 192x96 (or 192x160) times KS
-  KETTLE_HP=8,BLAST_R=77*HKK+4,KETTLEBITS=['#d9654f','#f0a08a','#b8486a','#c79ad6','#f3dcc3'];
+// Full-size sheets from the Kettleslug-234 kit (assets/enemies/kettleslug/kettleslug.json), 9 columns:
+// kettleslug.webp 768x384 cells, feet at (592,360): idle 0-26, crawl 27-44, steam 45-71;
+// kettleslug-hurt-death.webp 768x384: hurt 0-8, death 9-35;
+// kettleslug-boom.webp 768x640, feet at (384,528): fire 0-53, the warning ring for 1000 ms, the blast at frame 20.
+// Drawn at the knight's own pixels per unit (HK), as the kit asks: 234 px tall = twice the knight's 117.
+const KT={idle:[0,27,90],walk:[27,18,75],hurt:[0,9,65],death:[9,27,80],atk:[45,27,65],fire:[0,54,50]},
+  KT_HIT={9:[260,191,248,76],10:[184,191,328,76],11:[100,191,412,76],12:[104,191,412,76],13:[104,191,412,76],14:[104,191,412,76],
+    15:[104,191,412,76],16:[100,191,412,76],17:[184,191,328,76],18:[260,191,248,76],19:[344,191,164,76]},   // steam boxes, cell px
+  KT_LEN={},KS=4,HKK=HK*KS,   // KS: the sheets are 4x the 1728px layout the rest of this code measures in
+  KETTLE_HP=8,KT_FUSE=1,BLAST_R=304*HK,KETTLEBITS=['#d9654f','#f0a08a','#b8486a','#c79ad6','#f3dcc3'];
 for(const k in KT)KT_LEN[k]=KT[k][1]*KT[k][2]/1000;
-KT_LEN.atk=KT_ATK.reduce((a,b)=>a+b,0)/1000;KT_LEN.boom=KT_BOOM.reduce((a,b)=>a+b,0)/1000;
-const KT_JET=KT_ATK.slice(0,8).reduce((a,b)=>a+b,0)/1000;    // the jet leaves the spout here: hits before it cancel the attack
-const kettleBody=z=>{const f=z.face<0?37:35,b=z.face<0?35:37;return [z.x-f*HKK,z.x+b*HKK,54*HKK]};
-const ktAt=(c,t)=>KT[c][0]+Math.min(KT[c][1]-1,t*1000/KT[c][2]|0);
+KT_LEN.boom=KT_LEN.fire-KT_FUSE;
+const KT_JET=9*KT.atk[2]/1000;    // the steam leaves the spout on frame 9: hits before that cancel the attack
+const kettleBody=z=>{const f=171*HK,b=150*HK;return z.face<0?[z.x-f,z.x+b,230*HK]:[z.x-b,z.x+f,230*HK]};
+const ktAt=(c,t)=>KT[c][0]+Math.min(KT[c][1]-1,Math.max(0,t*1000/KT[c][2]|0));
 function kettleHit(z){if(z.st==='atk'&&z.t>=KT_JET)return;z.st='hurt';z.t=0}
-// the duck's fire doesn't burn it: it starts to boil, glows red hot and then bursts
-function kettleLight(z,quick){z.st='fuse';z.t=quick?KT_LEN.fuse*.5:0;z.boomed=0;pop(z.x,GY-46,'BOILING!','#ff8a5a');snd(300,1.4,'sawtooth',.03,900)}
+// the duck's fire doesn't burn it: it starts to boil inside its warning ring, then bursts
+function kettleLight(z,quick){z.st='fuse';z.t=quick?KT_FUSE*.5:0;z.boomed=0;pop(z.x,GY-46,'BOILING!','#ff8a5a');snd(300,1.4,'sawtooth',.03,900)}
+// does a box (world left/right, height above the ground from y0 to y1) touch the blast circle?
+function inBlast(cx0,cy0,l,r,y0,y1){const dx=Math.max(l-cx0,0,cx0-r),dy=Math.max(y0-cy0,0,cy0-y1);return dx*dx+dy*dy<=BLAST_R*BLAST_R}
 function kettleBoom(z){
-  const p=S.p,cx0=z.x-z.face*8*HKK;   // the blast ring's centre sits a little behind the feet
+  const p=S.p,cx0=z.x-z.face*20*HK,cy0=124*HK;   // the teapot's centre: 20 px behind the feet, 124 up
   S.shake=12;snd(60,.7,'sawtooth',.12,30);snd(140,.5,'square',.06,40);
-  burst(cx0,GY-14,30,['#ffd23a','#ff8a2a','#e8443a','#fff2a8'],180,1);
+  burst(cx0,GY-cy0,30,['#ffd23a','#ff8a2a','#e8443a','#fff2a8'],180,1);
   pop(z.x,GY-60,'KABOOM!','#ff8a2a');
   if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}S.score+=25;
-  // the knight, if inside the ring (even mid-duck)
-  if(Math.abs(p.x-cx0)<BLAST_R&&p.y<BLAST_R){p.duck=-1;hurtKnight(cx0);if(p.inv>0)p.kb=(p.x>cx0?1:-1)*150}
-  // and every other enemy inside it
-  for(const o of S.zs){if(o===z||o.st==='ko'||o.st==='boom'||Math.abs(o.x-cx0)>BLAST_R)continue;
-    if(o.kettle){if(o.st!=='fuse')kettleLight(o,1);continue}   // chain reaction
-    o.hp-=o.toad?4:99;o.hit=.12;burst(o.x,GY-12,8,o.toad?TOADBITS:SPORE,90);
-    if(o.hp<=0){o.st='ko';o.t=0;o.kb=0;if(!o.toad){o.burn=1;o.vy=Math.min(0,o.vy||0)}S.score+=o.toad?25:o.kind?20:10;
-      if(--S.left[o.home]===0){if(S.hp<3)S.hp++;pop(o.x,40,'AREA CLEAR! +1','#ffd23a')}}
-    else if(o.toad)toadHit(o);else{o.st='hurt';o.t=0;o.kb=(o.x>cx0?1:-1)*160}}
+  // the knight loses a heart if any part of him is inside the ring (even mid-duck)
+  if(inBlast(cx0,cy0,p.x-5,p.x+5,p.y,p.y+21)){p.duck=-1;hurtKnight(cx0);if(p.inv>0)p.kb=(p.x>cx0?1:-1)*150}
+  // every other enemy touching the ring dies; other kettleslugs start to boil (a chain reaction)
+  for(const o of S.zs){if(o===z||o.st==='ko'||o.st==='boom')continue;
+    const [l,r,h]=o.toad?toadBody(o):o.kettle?kettleBody(o):[o.x-6,o.x+6,22];
+    if(!inBlast(cx0,cy0,l,r,o.y||0,(o.y||0)+h))continue;
+    if(o.kettle){if(o.st!=='fuse')kettleLight(o,1);continue}
+    o.hp=0;o.hit=.12;o.st='ko';o.t=0;o.kb=0;burst(o.x,GY-12,8,o.toad?TOADBITS:SPORE,90);
+    if(o.toad)toadDie(o);else{o.burn=1;o.vy=Math.min(0,o.vy||0)}S.score+=o.toad?25:o.kind?20:10;
+    if(--S.left[o.home]===0){if(S.hp<3)S.hp++;pop(o.x,40,'AREA CLEAR! +1','#ffd23a')}}
 }
 function updKettle(z,dt){
   const p=S.p,dx=p.x-z.x;
   if(z.st==='ko'){if(z.t>KT_LEN.death+.1)z.dead=1;return}
-  if(z.st==='boom'){if(!z.boomed&&z.t>=KT_BOOM[0]/1000){z.boomed=1;kettleBoom(z)}if(z.t>KT_LEN.boom)z.dead=1;return}
+  if(z.st==='boom'){if(!z.boomed){z.boomed=1;kettleBoom(z)}if(z.t>KT_LEN.boom)z.dead=1;return}
   if(z.st==='fuse'){if(Math.random()<dt*20)burst(z.x+(Math.random()-.5)*30,GY-30-Math.random()*10,1,['#ff8a2a','#ffd23a'],30,1);
-    if(z.t>=KT_LEN.fuse){z.st='boom';z.t=0}return}
+    if(z.t>=KT_FUSE){z.st='boom';z.t=0}return}
   // a big solid body: touching it hurts (but a power slam's lunge just stops at it)
   const [L,R,Ht]=kettleBody(z);
   if(S.mode==='play'&&p.y<Ht&&p.x+5>L&&p.x-5<R){p.x=p.x<z.x?L-5:R+5;
     if(p.pw<0){if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}}
   if(z.st==='hurt'){if(z.t>=KT_LEN.hurt){z.st='idle';z.t=0;z.cd=.6}return}
   if(z.st==='atk'){
-    let acc=0,fi=0;while(fi<KT_ATK.length-1&&z.t*1000>=acc+KT_ATK[fi]){acc+=KT_ATK[fi];fi++}
-    if(fi===8&&!z.puff){z.puff=1;snd(180,.8,'sawtooth',.03,90)}
-    const tx=KT_TIP[fi];
-    if(tx!=null&&!z.scald){const mouth=z.x-z.face*(101-146)*HKK,tip=z.x-z.face*(tx-146)*HKK;
-      if(p.x+5>Math.min(mouth,tip)&&p.x-5<Math.max(mouth,tip)&&p.y<36*HKK+12){z.scald=1;const hp=S.hp;hurtKnight(z.x);
+    const fi=Math.min(26,z.t*1000/KT.atk[2]|0);
+    if(fi===9&&!z.puff){z.puff=1;snd(180,.8,'sawtooth',.03,90)}
+    const hb=KT_HIT[fi];
+    // the steam box, from cell pixels to the world (mirrored when it faces right)
+    if(hb&&!z.scald){const a=z.x-z.face*(hb[0]-592)*HK,b=z.x-z.face*(hb[0]+hb[2]-592)*HK,y0=(360-hb[1]-hb[3])*HK,y1=(360-hb[1])*HK;
+      if(p.x+5>Math.min(a,b)&&p.x-5<Math.max(a,b)&&p.y<y1&&p.y+21>y0){z.scald=1;const hp=S.hp;hurtKnight(z.x);
         if(S.hp<hp){p.kb=Math.sign(p.x-z.x)*130;pop(p.x,GY-34,'HOT!','#ffb08a')}}}   // blown back by the steam
     if(z.t>=KT_LEN.atk){z.st='idle';z.t=0;z.cd=1.6+Math.random()}
     return}
@@ -516,29 +521,33 @@ function updKettle(z,dt){
   const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<130;
   if(alert&&!z.al)pop(z.x,GY-46,'!','#ffd23a');z.al=alert;z.walking=0;
   if(alert){z.face=dx>0?1:-1;
-    if(z.cd<=0&&Math.abs(dx)<62&&Math.abs(dx)>10){z.st='atk';z.t=0;z.puff=0;z.scald=0;snd(110,.4,'triangle',.04,200);return}
+    if(z.cd<=0&&Math.abs(dx)<75&&Math.abs(dx)>10){z.st='atk';z.t=0;z.puff=0;z.scald=0;snd(110,.4,'triangle',.04,200);return}
     // otherwise it crawls toward you, very slowly
-    const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*7*dt)),front=(z.face<0?37:35)*HKK;
+    const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*7*dt)),front=171*HK;
     if(Math.abs(dx)>front+14&&nx!==z.x){z.x=nx;z.walking=1;z.wt+=dt}}
 }
+// a sprite frame drawn white for a hit flash, through a small scratch canvas (the sheets are too big to copy whole)
+const ktFlash=mk(768,384),ktFlashG=ktFlash.getContext('2d');
 function drawKettle(z){
   const x=z.x-S.cam,fl=-z.face;
+  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
   if(z.st==='fuse'||z.st==='boom'){
-    const f=z.st==='fuse'?ktAt('fuse',z.t):20+Math.max(0,msFrame(z.t,KT_BOOM)),late=z.st==='boom'&&f>27;
-    if(!late)shadow(x,GY,24,0,1);
-    cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
-    cx.drawImage(ART.kb,(f%9)*192*KS,(f/9|0)*160*KS,192*KS,160*KS,-94,-132,192,160);cx.restore();return}
+    const f=Math.min(53,(z.st==='fuse'?z.t:KT_FUSE+z.t)*1000/KT.fire[2]|0);
+    if(f<27){cx.restore();shadow(x,GY,24,0,1);cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK)}
+    cx.drawImage(ART.kb,(f%9)*768,(f/9|0)*640,768,640,-384,-528,768,640);cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
   else if(z.st==='hurt'){img=ART.kt2;f=ktAt('hurt',z.t)}
-  else if(z.st==='atk'){f=45+Math.max(0,msFrame(z.t,KT_ATK))}
+  else if(z.st==='atk')f=ktAt('atk',z.t);
   else if(z.walking)f=27+((z.wt*1000/KT.walk[2]|0)%18);
-  else f=(S.clock*10+z.seed*9|0)%27;
-  if(z.hit>0&&img===ART.kt&&z.st!=='ko')img=ART.ktW;
+  else f=(S.clock*1000/KT.idle[2]+z.seed*9|0)%27;
   const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
-  shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
-  cx.drawImage(img,(f%9)*192*KS,(f/9|0)*96*KS,192*KS,96*KS,-146,-90,192,96);cx.restore();
+  cx.restore();shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
+  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HK,HK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  let src=img,sx=(f%9)*768,sy=(f/9|0)*384;
+  if(z.hit>0&&img===ART.kt&&z.st!=='ko'){ktFlashG.globalCompositeOperation='copy';ktFlashG.drawImage(img,sx,sy,768,384,0,0,768,384);
+    ktFlashG.globalCompositeOperation='source-atop';ktFlashG.fillStyle='#fff';ktFlashG.fillRect(0,0,768,384);src=ktFlash;sx=sy=0}
+  cx.drawImage(src,sx,sy,768,384,-592,-360,768,384);cx.restore();
 }
 
 function spawnArea(i){
@@ -843,11 +852,11 @@ function draw(){
 // ---------- character sheet ----------
 const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
-const KTF=Array.from({length:72},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,146,90].map(v=>v*KS)),KBF=Array.from({length:54},(_,i)=>[(i%9)*192,(i/9|0)*160,192,160,94,132].map(v=>v*KS));
+const KTF=Array.from({length:72},(_,i)=>[(i%9)*768,(i/9|0)*384,768,384,592,360]),KBF=Array.from({length:54},(_,i)=>[(i%9)*768,(i/9|0)*640,768,640,384,528]);
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
   ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95/TS_})).filter((f,i)=>i%Math.ceil(c/9)===0),fps]),
-  ...[['KETTLE','kt',0,27,10],['CRAWL','kt',27,18,9],['SMOKE','kt',45,27,12],['K HURT','kt2',0,9,14],['K DEATH','kt2',9,27,12],['BOIL','kb',0,20,12],['BOOM','kb',20,30,14]].map(([n,a,s,c,fps])=>
+  ...[['KETTLE','kt',0,27,10],['CRAWL','kt',27,18,9],['SMOKE','kt',45,27,12],['K HURT','kt2',0,9,14],['K DEATH','kt2',9,27,12],['BOIL','kb',0,20,12],['BOOM','kb',20,34,14]].map(([n,a,s,c,fps])=>
     [n,Array.from({length:c},(_,i)=>({a,F:a==="kb"?KBF:KTF,i:s+i,k:(a==='kb'?1.15:1.95)/KS})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
