@@ -24,7 +24,9 @@ forest, to plant the ember again before it goes out for good.
 
 The road is long, and it doesn't end. The Grimcaps are many. And deeper in the wood, the
 great Milltoads sit on the path, carrying whole windmills on their backs, waiting to blow
-the last fire out.
+the last fire out. And worse, the Kettleslugs: slow, steaming things with teapots for
+shells, that scald anyone who comes close. Fire doesn't burn them. It brings them to the
+boil, and then they burst, taking everything around them with them.
 
 But the Hearthseed still remembers them. Here and there along the road, where its roots
 reach, a **heart bloom** pushes up through the moss. Break one open when you're wounded,
@@ -90,6 +92,7 @@ assets/                    what the game loads
       grimcap-burn.png       burning to ash
       grimcap-standard.png   the same enemy in the standard layout: the template for new enemies
     milltoad/              the Milltoad: your three sheets combined (192x96 cells), clips in milltoad.json
+    kettleslug/            the Kettleslug: crawl and smoke, hurt and death, fuse and explosion; clips in kettleslug.json
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees), animated items and the heart bloom
 source-sheets/             the original art, kept untouched, for re-cutting

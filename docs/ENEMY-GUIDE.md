@@ -121,7 +121,10 @@ is the example: it hops instead of walking, has a tongue attack with a tongue-ti
 frame, and a fan guard that blocks the duck's fire. Its three source sheets are combined into one,
 each clip starting on a new row, with the layout and frame times in `milltoad.json` (the sources
 are in `source-sheets/enemies/milltoad/`). Its code is the `TOAD` block in `index.html`: `updToad()`
-for behaviour, `drawToad()` for drawing, `fireCut()` for where its wind stops the flame. A new
+for behaviour, `drawToad()` for drawing, `fireCut()` for where its wind stops the flame. The **Kettleslug**
+(`assets/enemies/kettleslug/`) follows the same pattern with its three sheets used as they are
+(`updKettle()`, `drawKettle()`, and `kettleBoom()` for the explosion that hurts everything in
+its ring). A new
 kind of enemy can follow the same pattern: a sheet, a table of frame times from its JSON, and
 an update and a draw function.
 

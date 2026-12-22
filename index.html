@@ -57,6 +57,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
     <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
+    <span>Kettleslugs boil over and explode when set on fire: breathe the duck from far away</span>
     <span><kbd>Enter</kbd> start</span>
   </div>
   <h2>Character sheet</h2>
@@ -86,6 +87,7 @@ const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/k
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
   'toad.png':'assets/enemies/milltoad/milltoad.png',
+  'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
   'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png'};
 
 // ---------- extra enemy types ----------
@@ -124,6 +126,7 @@ function prepArt(){
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
   ART.toad=IMG['toad.png'];ART.toadW=whiteOf(ART.toad);
+  ART.kt=IMG['kettle.webp'];ART.ktW=whiteOf(ART.kt);ART.kt2=IMG['kettle2.webp'];ART.kb=IMG['kboom.webp'];
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
   ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];
   ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
@@ -276,12 +279,15 @@ function pframe(){
 }
 function hitZone(x0,x1,dmg,kb){
   let n=0;
-  for(const z of S.zs){if(z.st==='ko'||z.x<Math.min(x0,x1)-6||z.x>Math.max(x0,x1)+6)continue;
-    n++;z.hp-=z.toad?Math.min(dmg,TOAD_HP/2):dmg;   // toads are tough: a power slam only takes half
-    z.hit=.12;z.kb=z.toad?0:(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
-    burst(z.x,GY-12,8,z.toad?TOADBITS:SPORE,80);
-    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad?25:z.kind?20:10;if(z.toad)toadDie(z);if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
-    else if(z.toad)toadHit(z);   // too heavy to stagger: a hit only cancels its tongue wind-up
+  for(const z of S.zs){if(z.st==='ko'||z.st==='fuse'||z.st==='boom')continue;
+    const [L,R]=z.toad?toadBody(z):z.kettle?kettleBody(z):[z.x-6,z.x+6];   // big ones are hit anywhere on their body
+    if(R<Math.min(x0,x1)||L>Math.max(x0,x1))continue;
+    n++;z.hp-=z.toad||z.kettle?Math.min(dmg,4):dmg;   // toads are tough: a power slam only takes half
+    z.hit=.12;z.kb=z.toad||z.kettle?0:(z.x>S.p.x?1:-1)*kb;z.face=z.x>S.p.x?-1:1;
+    burst(z.x,GY-12,8,z.toad?TOADBITS:z.kettle?KETTLEBITS:SPORE,80);
+    if(z.hp<=0){z.st='ko';z.t=0;z.kb*=1.3;S.score+=z.toad||z.kettle?25:z.kind?20:10;if(z.toad||z.kettle)z.kb=0;if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a');snd(660,.12,'square',.05,990);snd(880,.2,'square',.05,1320)}burst(z.x,GY-12,18,SPORE,120);snd(90,.25,'square',.06,30)}
+    else if(z.toad)toadHit(z);
+    else if(z.kettle)kettleHit(z);   // too heavy to stagger: a hit only cancels its tongue wind-up
     else{z.st='hurt';z.t=0}}
   hitBlooms(x0,x1);
   return n;
@@ -314,6 +320,7 @@ function updDuck(dt){
   if(fi>=0&&fi<DUCK.fire.frames)for(const z of S.zs){const rel=(z.x-p.x)*p.face,mx=DUCK.fire.mouth[fi][0]-27;
     const back=(mx+FIRE_BACK[fi]*fx)*HKD-6,front=(mx+FIRE_FRONT[fi]*fx)*HKD+(blown?0:5);
     if(z.toad)continue;   // toads don't burn; the squeezed flame stops well short of them
+    if(z.kettle){if(z.st!=='ko'&&z.st!=='fuse'&&z.st!=='boom'&&rel>Math.min(-4,back)&&rel<front)kettleLight(z);continue}   // kettles don't burn: they boil over
     if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
       if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}snd(160,.4,'sawtooth',.05,60)}}
   if(p.duck>=DUCK_END)p.duck=-1;
@@ -440,6 +447,88 @@ function drawBlooms(){
     cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
     cx.drawImage(ART.bloom,sx,sy,96,96,x-48*BK,GY+FOOT-89*BK,96*BK,96*BK);cx.restore()}}
 
+// ================= Kettleslug: a slug with a teapot for a shell =================
+// kettleslug.webp: idle 0-26, crawl 27-44, smoke 45-71 (wind-up 45-51, jet 53-64, recover 65-71);
+// kettleslug-hurt-death.webp: hurt 0-8, death 9-35 (cells 192x96, feet at 146,90, facing left);
+// kettleslug-boom.webp: fuse 0-19 (heating up inside the warning ring), blast 20-49 (cells 192x160, feet at 94,132)
+const KT={idle:[0,27,100],walk:[27,18,110],hurt:[0,9,70],death:[9,27,80],fuse:[0,20,85]},
+  KT_ATK=[110,110,110,110,120,120,130,80,70,70,70,70,70,70,70,70,70,70,70,70,90,100,100,100,100,100,110],   // ms per smoke frame
+  KT_TIP=[,,,,,,,,79,60,43,19,18,18,20,22,21,42,62,82],          // where the jet's front is, in cell px
+  KT_BOOM=[60,50,50,50,60,60,70,70,70,70,70,70,70,70,70,80,80,80,80,80,80,90,90,90,90,90,100,100,100,110],
+  KT_LEN={},HKK=HKT*1.15,KETTLE_HP=8,BLAST_R=77*HKK+4,KETTLEBITS=['#d9654f','#f0a08a','#b8486a','#c79ad6','#f3dcc3'];
+for(const k in KT)KT_LEN[k]=KT[k][1]*KT[k][2]/1000;
+KT_LEN.atk=KT_ATK.reduce((a,b)=>a+b,0)/1000;KT_LEN.boom=KT_BOOM.reduce((a,b)=>a+b,0)/1000;
+const KT_JET=KT_ATK.slice(0,8).reduce((a,b)=>a+b,0)/1000;    // the jet leaves the spout here: hits before it cancel the attack
+const kettleBody=z=>{const f=z.face<0?37:35,b=z.face<0?35:37;return [z.x-f*HKK,z.x+b*HKK,54*HKK]};
+const ktAt=(c,t)=>KT[c][0]+Math.min(KT[c][1]-1,t*1000/KT[c][2]|0);
+function kettleHit(z){if(z.st==='atk'&&z.t>=KT_JET)return;z.st='hurt';z.t=0}
+// the duck's fire doesn't burn it: it starts to boil, glows red hot and then bursts
+function kettleLight(z,quick){z.st='fuse';z.t=quick?KT_LEN.fuse*.5:0;z.boomed=0;pop(z.x,GY-46,'BOILING!','#ff8a5a');snd(300,1.4,'sawtooth',.03,900)}
+function kettleBoom(z){
+  const p=S.p,cx0=z.x-z.face*8*HKK;   // the blast ring's centre sits a little behind the feet
+  S.shake=12;snd(60,.7,'sawtooth',.12,30);snd(140,.5,'square',.06,40);
+  burst(cx0,GY-14,30,['#ffd23a','#ff8a2a','#e8443a','#fff2a8'],180,1);
+  pop(z.x,GY-60,'KABOOM!','#ff8a2a');
+  if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,40,'AREA CLEAR! +1','#ffd23a')}S.score+=25;
+  // the knight, if inside the ring (even mid-duck)
+  if(Math.abs(p.x-cx0)<BLAST_R&&p.y<BLAST_R){p.duck=-1;hurtKnight(cx0);if(p.inv>0)p.kb=(p.x>cx0?1:-1)*150}
+  // and every other enemy inside it
+  for(const o of S.zs){if(o===z||o.st==='ko'||o.st==='boom'||Math.abs(o.x-cx0)>BLAST_R)continue;
+    if(o.kettle){if(o.st!=='fuse')kettleLight(o,1);continue}   // chain reaction
+    o.hp-=o.toad?4:99;o.hit=.12;burst(o.x,GY-12,8,o.toad?TOADBITS:SPORE,90);
+    if(o.hp<=0){o.st='ko';o.t=0;o.kb=0;if(!o.toad){o.burn=1;o.vy=Math.min(0,o.vy||0)}S.score+=o.toad?25:o.kind?20:10;
+      if(--S.left[o.home]===0){if(S.hp<3)S.hp++;pop(o.x,40,'AREA CLEAR! +1','#ffd23a')}}
+    else if(o.toad)toadHit(o);else{o.st='hurt';o.t=0;o.kb=(o.x>cx0?1:-1)*160}}
+}
+function updKettle(z,dt){
+  const p=S.p,dx=p.x-z.x;
+  if(z.st==='ko'){if(z.t>KT_LEN.death+.1)z.dead=1;return}
+  if(z.st==='boom'){if(!z.boomed&&z.t>=KT_BOOM[0]/1000){z.boomed=1;kettleBoom(z)}if(z.t>KT_LEN.boom)z.dead=1;return}
+  if(z.st==='fuse'){if(Math.random()<dt*20)burst(z.x+(Math.random()-.5)*30,GY-30-Math.random()*10,1,['#ff8a2a','#ffd23a'],30,1);
+    if(z.t>=KT_LEN.fuse){z.st='boom';z.t=0}return}
+  // a big solid body: touching it hurts (but a power slam's lunge just stops at it)
+  const [L,R,Ht]=kettleBody(z);
+  if(S.mode==='play'&&p.y<Ht&&p.x+5>L&&p.x-5<R){p.x=p.x<z.x?L-5:R+5;
+    if(p.pw<0){if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}}
+  if(z.st==='hurt'){if(z.t>=KT_LEN.hurt){z.st='idle';z.t=0;z.cd=.6}return}
+  if(z.st==='atk'){
+    let acc=0,fi=0;while(fi<KT_ATK.length-1&&z.t*1000>=acc+KT_ATK[fi]){acc+=KT_ATK[fi];fi++}
+    if(fi===8&&!z.puff){z.puff=1;snd(180,.8,'sawtooth',.03,90)}
+    const tx=KT_TIP[fi];
+    if(tx!=null&&!z.scald){const mouth=z.x-z.face*(101-146)*HKK,tip=z.x-z.face*(tx-146)*HKK;
+      if(p.x+5>Math.min(mouth,tip)&&p.x-5<Math.max(mouth,tip)&&p.y<36*HKK+12){z.scald=1;const hp=S.hp;hurtKnight(z.x);
+        if(S.hp<hp){p.kb=Math.sign(p.x-z.x)*130;pop(p.x,GY-34,'HOT!','#ffb08a')}}}   // blown back by the steam
+    if(z.t>=KT_LEN.atk){z.st='idle';z.t=0;z.cd=1.6+Math.random()}
+    return}
+  z.cd-=dt;
+  const alert=S.mode==='play'&&p.x>z.lo-6&&p.x<z.hi+6&&Math.abs(dx)<130;
+  if(alert&&!z.al)pop(z.x,GY-46,'!','#ffd23a');z.al=alert;z.walking=0;
+  if(alert){z.face=dx>0?1:-1;
+    if(z.cd<=0&&Math.abs(dx)<62&&Math.abs(dx)>10){z.st='atk';z.t=0;z.puff=0;z.scald=0;snd(110,.4,'triangle',.04,200);return}
+    // otherwise it crawls toward you, very slowly
+    const nx=Math.max(z.lo,Math.min(z.hi,z.x+z.face*7*dt)),front=(z.face<0?37:35)*HKK;
+    if(Math.abs(dx)>front+14&&nx!==z.x){z.x=nx;z.walking=1;z.wt+=dt}}
+}
+function drawKettle(z){
+  const x=z.x-S.cam,fl=-z.face;
+  if(z.st==='fuse'||z.st==='boom'){
+    const f=z.st==='fuse'?ktAt('fuse',z.t):20+Math.max(0,msFrame(z.t,KT_BOOM)),late=z.st==='boom'&&f>27;
+    if(!late)shadow(x,GY,24,0,1);
+    cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+    cx.drawImage(ART.kb,(f%9)*192,(f/9|0)*160,192,160,-94,-132,192,160);cx.restore();return}
+  let img=ART.kt,f;
+  if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
+  else if(z.st==='hurt'){img=ART.kt2;f=ktAt('hurt',z.t)}
+  else if(z.st==='atk'){f=45+Math.max(0,msFrame(z.t,KT_ATK))}
+  else if(z.walking)f=27+((z.wt*1000/KT.walk[2]|0)%18);
+  else f=(S.clock*10+z.seed*9|0)%27;
+  if(z.hit>0&&img===ART.kt&&z.st!=='ko')img=ART.ktW;
+  const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
+  shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
+  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.drawImage(img,(f%9)*192,(f/9|0)*96,192,96,-146,-90,192,96);cx.restore();
+}
+
 function spawnArea(i){
   S.spawned[i]=1;const r=rng(i*977+5),n=i===0?2:Math.min(5,2+Math.floor(i/2)),lo=i*W+12,hi=(i+1)*W-12,from=i===0?130:lo+30;
   S.left[i]=n;
@@ -451,6 +540,9 @@ function spawnArea(i){
   // a heart bloom in every other area: smash it to win back a lost heart
   S.blooms=S.blooms.filter(b=>b.x>S.cam-W);
   if(i%2===1)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0});
+  // a kettleslug from the third area on (always in the third, then most areas)
+  if(i===2||(i>2&&r()<.6)){S.left[i]++;const x=hi-50-r()*40;
+    S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:KETTLE_HP,kind:0,kettle:1,sp:0,hit:0,kb:0,cd:1.5,seed:Math.random()*5})}
   const toads=i>=4?2:i>=1?1:0;S.left[i]+=toads;   // milltoads from the second area on
   for(let k=0;k<toads;k++){const x=lo+60+(k+.5)*(hi-lo-80)/toads+(r()-.5)*30;
     S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:TOAD_HP,kind:0,toad:1,sp:0,hit:0,kb:0,cd:1,seed:Math.random()*5})}
@@ -483,6 +575,7 @@ function updZ(z,dt){
   const p=S.p;z.hit=Math.max(0,z.hit-dt);z.t+=dt;z.moving=0;z.y=z.y||0;z.vy=z.vy||0;z.land=Math.max(0,(z.land||0)-dt);
   if(z.kb){z.x+=z.kb*dt;z.kb*=.86;if(Math.abs(z.kb)<2)z.kb=0}
   if(z.toad){updToad(z,dt);return}
+  if(z.kettle){updKettle(z,dt);return}
   // airborne: gravity in every state, so a brute hit mid-jump still falls back down
   if(z.y>0||z.vy>0){z.vy-=420*dt;z.y+=z.vy*dt;if(z.st==='jump')z.x=Math.max(z.lo,Math.min(z.hi,z.x+z.vx*dt));
     // a jumping brute hurts you if it crashes into you in the air
@@ -583,7 +676,7 @@ function update(dt){
   S.zs.forEach(z=>updZ(z,dt));
   // keep brutes from stacking on top of each other
   // enemies spread apart a little; toads neither push nor get pushed (other enemies pass through them)
-  for(const a of S.zs)for(const b of S.zs){if(a===b||a.toad||b.toad||a.st==='ko'||b.st==='ko')continue;
+  for(const a of S.zs)for(const b of S.zs){if(a===b||a.toad||b.toad||a.kettle||b.kettle||a.st==='ko'||b.st==='ko')continue;
     if(Math.abs(a.x-b.x)<11){const s=a.x<b.x?-1:1;a.x+=s*12*dt}}
   S.zs=S.zs.filter(z=>!z.dead);
 }
@@ -660,6 +753,7 @@ function drawKnight(){
 }
 function drawZ(z){
   if(z.toad)return drawToad(z);
+  if(z.kettle)return drawKettle(z);
   const fr=mframe(z),df=z.st!=='ko'?0:z.burn?Math.min(17,msFrame(z.t,DUCK.burnMs)/2|0):dieFrame(z.t);
   // the shadow thins out as the body crumbles, and is gone by the time only the sprout is left
   shadow(z.x-S.cam-z.face*1.5,GY,df>=4?14:10,z.y||0,df<9?1:Math.max(0,1-(df-9)/9));
@@ -730,9 +824,12 @@ function draw(){
 // ---------- character sheet ----------
 const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
+const KTF=Array.from({length:72},(_,i)=>[(i%9)*192,(i/9|0)*96,192,96,146,90]),KBF=Array.from({length:54},(_,i)=>[(i%9)*192,(i/9|0)*160,192,160,94,132]);
 const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,1,2,3,4,6,8,10].map(i=>({a:"kp",F:PF,i,k:.62})),8],['POWER',[12,13,14,15,16,17,18,19].map(i=>({a:"kp",F:PF,i,k:.62})),9],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
-  ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
+  ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps]),
+  ...[['KETTLE','kt',0,27,10],['CRAWL','kt',27,18,9],['SMOKE','kt',45,27,12],['K HURT','kt2',0,9,14],['K DEATH','kt2',9,27,12],['BOIL','kb',0,20,12],['BOOM','kb',20,30,14]].map(([n,a,s,c,fps])=>
+    [n,Array.from({length:c},(_,i)=>({a,F:a==="kb"?KBF:KTF,i:s+i,k:a==='kb'?1.15:1.95})).filter((f,i)=>i%Math.ceil(c/9)===0),fps])];
 const CW=118,CH=104,LW=120;
 sh.width=LW+CW*10;sh.height=CH*ROWS.length+8;
 function drawSheet(t){
