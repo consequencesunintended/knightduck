@@ -514,7 +514,8 @@ function drawKettle(z){
   if(z.st==='fuse'||z.st==='boom'){
     const f=z.st==='fuse'?ktAt('fuse',z.t):20+Math.max(0,msFrame(z.t,KT_BOOM)),late=z.st==='boom'&&f>27;
     if(!late)shadow(x,GY,24,0,1);
-    cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+    cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=false;   // crisp pixels: smoothing blurs it at this size
+    
     cx.drawImage(ART.kb,(f%9)*192,(f/9|0)*160,192,160,-94,-132,192,160);cx.restore();return}
   let img=ART.kt,f;
   if(z.st==='ko'){img=ART.kt2;f=ktAt('death',z.t)}
@@ -525,7 +526,8 @@ function drawKettle(z){
   if(z.hit>0&&img===ART.kt&&z.st!=='ko')img=ART.ktW;
   const d=z.st==='ko'?Math.min(1,z.t/KT_LEN.death):0;
   shadow(x,GY,22,0,d<.5?1:Math.max(0,1-(d-.5)/.3));
-  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.save();cx.translate(x,GY+FOOT);cx.scale(fl*HKK,HKK);cx.imageSmoothingEnabled=false;   // crisp pixels: smoothing blurs it at this size
+    
   cx.drawImage(img,(f%9)*192,(f/9|0)*96,192,96,-146,-90,192,96);cx.restore();
 }
 
