@@ -1,0 +1,5 @@
+Open Ground-Builder.html in a browser. New layout changes the roots, rock formations, crops, foliage and gap location. Set gap width to zero for uninterrupted ground. Toggle Plants off to place your own props. Scroll horizontally to view the full strip.
+
+Each theme contains four illustrated terrain PNGs (1536 x 336) with the walking line 48 pixels below the top. Use these as long overlapping sections. They are not seamless repeating tiles. The left and right cliff caps have fading outer edges for overlay on terrain. The two 3200 x 540 examples per theme use a walking line at y=252.
+
+For game integration, see ground.js and the embedded image loading in the HTML. Use the same seed and options to recreate a layout. JSON surfaces are [start,end) horizontal intervals at y, in top-left pixel coordinates. The gap has no floor. Keep the camera vertically fixed and trigger death when the top of the character reaches killY. Choose a gap within your knight's reach. The picture of a buried arch is solid terrain.

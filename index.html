@@ -97,7 +97,8 @@ const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/k
   'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
   'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png','shrine.webp':'assets/level/duck-shrine.webp',
   'wfar.jpg':'assets/level/wispwood/backdrop.jpg','wlevel.webp':'assets/level/wispwood/scenery.webp',
-  'pitL0':'assets/level/pits/woodland-left.webp','pitR0':'assets/level/pits/woodland-right.webp','pitL1':'assets/level/pits/wispwood-left.webp','pitR1':'assets/level/pits/wispwood-right.webp'};
+  'pitL0':'assets/level/pits/woodland-left.webp','pitR0':'assets/level/pits/woodland-right.webp','pitL1':'assets/level/pits/wispwood-left.webp','pitR1':'assets/level/pits/wispwood-right.webp',
+  'g00':'assets/level/ground/woodland-grotto.webp','g01':'assets/level/ground/woodland-roots.webp','g02':'assets/level/ground/woodland-ruins.webp','g03':'assets/level/ground/woodland-slate.webp','g10':'assets/level/ground/wispwood-grotto.webp','g11':'assets/level/ground/wispwood-roots.webp','g12':'assets/level/ground/wispwood-ruins.webp','g13':'assets/level/ground/wispwood-slate.webp'};
 
 // ---------- extra enemy types ----------
 // Any enemy drawn in the standard sheet layout (docs/ENEMY-GUIDE.md) plays here from one line:
@@ -113,7 +114,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='10';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='11';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -153,8 +154,9 @@ function prepArt(){
   ART.wfar0=mirrorPair(IMG['wfar.jpg']);ART.wlv0=IMG['wlevel.webp'];
   ART.wground0=mirrorPair(piece('ground',IMG['wlevel.webp'],LV_WISP));ART.wwater0=tint(ART.water0,WISP_TINT);ART.wrock0=tint(ART.rock0,WISP_TINT);
   {const g0=ART.wground0,c=mk(g0.width,LTOP_WISP.ground+1-18),gg=c.getContext('2d');gg.drawImage(g0,0,-18);ART.wtufts0=c}   // the blades just above the ledge's surface
-  // the valley banks, each faded on its outer side into the ledge
-  for(const l of [0,1]){ART['bankL'+l]=bankFade(IMG['pitL'+l],1);ART['bankR'+l]=bankFade(IMG['pitR'+l],0);delete IMG['pitL'+l];delete IMG['pitR'+l]}
+  // the valley banks
+  ART.gsec0=[0,1,2,3].map(k=>IMG['g0'+k]);ART.gsec1=[0,1,2,3].map(k=>IMG['g1'+k]);
+  for(const l of [0,1]){ART['bankL'+l]=IMG['pitL'+l];ART['bankR'+l]=IMG['pitR'+l];delete IMG['pitL'+l];delete IMG['pitR'+l]}
   setLevel(LVL);
 }
 // smoothing for a sprite drawn k world units per sheet pixel: when it is enlarged on screen the cheap filter
@@ -263,7 +265,7 @@ function setLevel(n){
   LVL=n;const L=LEVELS[n];try{localStorage.setItem('laststand-level',n)}catch(e){}
   LV=L.LV();LTOP=L.LTOP();LIGHTS=L.LIGHTS();BIG=L.BIG();SMALL=L.SMALL();FRONT=L.FRONT();HANG=L.HANG();
   ({PS,TS,IS,FK,HGK,TUFT0}=L);GTOP=GY-LTOP.ground*TS;
-  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.bankL=ART['bankL'+n];ART.bankR=ART['bankR'+n];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
+  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.bankL=ART['bankL'+n];ART.bankR=ART['bankR'+n];ART.gsec=ART['gsec'+n];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
   AREAS.clear();
 }
 function wispArea(i,r,X,pick){
@@ -963,9 +965,7 @@ function drawWorld(){
   for(const a of as)for(const q of a.plats)if(q.post)drawPlat(q);   // posts stand in the ground, so the ledge's grass covers their feet
   const pits=[];for(const a of as)pits.push(...a.pits);
   cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.b+BANK_IN.R-S.cam,Y0,p.a-p.b-BANK_IN.L-BANK_IN.R,VH+10);cx.clip('evenodd')}
-  // under the ledge the rock goes on down out of sight, as if the forest stands on an endless mountain
-  {const rw=ART.rock.width*TS,rh=ART.rock.height*TS;for(let y=GTOP+14;y<Y0+VH;y+=rh-1)tiled(ART.rock,1,y,rw,rh)}
-  tiled(ART.ground,1,GTOP,ART.ground.width*TS,ART.ground.height*TS);
+  drawGround();
   cx.restore();
   for(const p of pits)drawPit(p);
   for(const a of as)for(const f of a.falls)waterfall(f,f.x-S.cam);
@@ -975,11 +975,8 @@ function drawWorld(){
 }
 // a valley, from your Bottomless Pits kit: a takeoff bank and a landing bank, 536x576 each, the ground's surface on row 64;
 // the left bank's cliff edge is column 512, the right bank's column 24. Between them the backdrop shows, falling into darkness.
-// Each bank's outer side fades into the ledge so the two meet without a seam.
-const BANK_K=.21,BANK_FADE=150,BANK_IN={L:(512-BANK_FADE)*BANK_K,R:(536-24-BANK_FADE)*BANK_K};   // how far each bank fully covers the ledge
-function bankFade(img,left){const c=mk(img.width,img.height),g2=c.getContext('2d');g2.drawImage(img,0,0);g2.globalCompositeOperation='destination-in';
-  const gr=g2.createLinearGradient(left?0:img.width,0,left?BANK_FADE:img.width-BANK_FADE,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'#000');
-  g2.fillStyle=gr;g2.fillRect(0,0,img.width,img.height);return c}
+// Each bank's outer side already fades, so it lies over the end of the ground without a seam.
+const BANK_K=.21,BANK_IN={L:187*BANK_K,R:187*BANK_K};   // the ground stops this far from each cliff edge, where the bank is solid (as in the kit's ground.js)
 function drawPit(p){
   const xa=p.a-S.cam,xb=p.b-S.cam,x0=xa-BANK_IN.L,x1=xb+BANK_IN.R,bot=Y0+VH;
   const gr=cx.createLinearGradient(0,GY,0,bot),c=LVL?'4,3,12':'3,10,8';
@@ -988,6 +985,29 @@ function drawPit(p){
   const k=BANK_K,top=GY+FOOT*.5-64*k;smooth(cx,k);
   cx.drawImage(ART.bankL,xa-512*k,top,536*k,576*k);
   cx.drawImage(ART.bankR,xb-24*k,top,536*k,576*k);
+}
+// ================= the ground: your Forest Ground kit =================
+// Four long illustrated sections per level (grotto, roots, ruins, slate), 1536x336 with the walking line 48 px down.
+// As in the kit's ground.js they are laid end to end in a shuffled order, each a random stretch of its picture,
+// sometimes mirrored, and joined along a wavy seam, so the ground never repeats. They reach below the screen,
+// so the rock simply goes on down out of sight.
+const GK=BANK_K,GSEG=[[],[]],GRNG=[null,null];
+function groundSegs(x1){
+  const L=GSEG[LVL];if(!GRNG[LVL]){let n=LVL?77:31;GRNG[LVL]={r:()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296),queue:[],prev:-1}}
+  const R=GRNG[LVL],r=R.r;
+  while(!L.length||L[L.length-1].x+L[L.length-1].len<x1){
+    if(!R.queue.length){R.queue=[0,1,2,3];for(let i=3;i;i--){const j=Math.floor(r()*(i+1));[R.queue[i],R.queue[j]]=[R.queue[j],R.queue[i]]}if(R.queue[3]===R.prev)R.queue.reverse()}
+    const img=R.prev=R.queue.pop(),px=Math.round(780+r()*500),last=L[L.length-1];
+    L.push({x:last?last.x+last.len:-60,len:px*GK,img,sx:Math.floor(r()*(1536-px-96)),flip:r()<.5,first:!last})}
+  return L}
+function drawGround(){
+  const top=GY+FOOT*.5-48*GK,h=336*GK,x0=S.cam-60,x1=S.cam+VW+60,o=48*GK;smooth(cx,GK);
+  for(const s of groundSegs(x1)){if(s.x+s.len+o<x0||s.x-o>x1)continue;
+    const x=s.x-S.cam,img=ART.gsec[s.img];cx.save();
+    if(!s.first){cx.beginPath();cx.moveTo(x-o,top);for(let j=0;j<=336;j+=6)cx.lineTo(x+(15*Math.sin(j*.045)+9*Math.sin(j*.12))*GK,top+j*GK);
+      cx.lineTo(x+s.len+o,top+h+40);cx.lineTo(x+s.len+o,top-20);cx.closePath();cx.clip()}   // the kit's wavy seam
+    if(s.flip){cx.translate(x+s.len,0);cx.scale(-1,1)}else cx.translate(x,0);
+    cx.drawImage(img,s.sx,0,s.len/GK+96,336,-o,top,s.len+2*o,h);cx.restore()}
 }
 function drawFront(){
   const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
@@ -1069,7 +1089,7 @@ function draw(){
   drawDuckFire();drawThunder();
   {const pits=[];const a0=Math.floor(S.cam/W);for(let i=Math.max(0,a0-1);i<=a0+2;i++)pits.push(...area(i).pits);
   cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.a-BANK_IN.L-S.cam,Y0,p.b-p.a+BANK_IN.L+BANK_IN.R,VH+10);cx.clip('evenodd')}   // the banks have their own grass
-  tiled(ART.tufts,1,GTOP+FOOT-.4+TUFT0*TS,ART.tufts.width*TS,ART.tufts.height*TS);cx.restore()} // a row of grass blades in front of the feet
+  cx.restore()} // a row of grass blades in front of the feet
   drawFront();
   cx.imageSmoothingEnabled=false;
   for(const q of S.parts){cx.fillStyle=q.c;cx.fillRect(Math.round((q.x-S.cam)*2)/2,Math.round(q.y*2)/2,1,1)}
