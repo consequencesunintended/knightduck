@@ -68,6 +68,8 @@ then open http://localhost:8000.
 | Enter | Start | start |
 | Esc | Start | pause |
 
+From the second area on, the ground has valleys: jump them (a wide one has a stepping stone in the middle), because falling in ends the run. Staircases of a stump or pillar, a floating ledge and a tall trunk or stump let you climb above the fight.
+
 ## Desktop and Steam
 
 The same game runs as a desktop app (Electron) for Windows, macOS, Linux and the Steam Deck,

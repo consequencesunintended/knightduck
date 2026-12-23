@@ -152,6 +152,14 @@ function prepArt(){
   ART.wfar0=mirrorPair(IMG['wfar.jpg']);ART.wlv0=IMG['wlevel.webp'];
   ART.wground0=mirrorPair(piece('ground',IMG['wlevel.webp'],LV_WISP));ART.wwater0=tint(ART.water0,WISP_TINT);ART.wrock0=tint(ART.rock0,WISP_TINT);
   {const g0=ART.wground0,c=mk(g0.width,LTOP_WISP.ground+1-18),gg=c.getContext('2d');gg.drawImage(g0,0,-18);ART.wtufts0=c}   // the blades just above the ledge's surface
+  // the ends of the ledge at a valley: Wispwood's sheet has a rounded one; the woodland's is cut from its ground,
+  // rounded off and shaded toward the drop
+  ART.wcap0=piece('gEnd',IMG['wlevel.webp'],{gEnd:[514,679,30,156]});
+  {const src=piece('ground'),h=src.height,w=36,c=mk(w,h),g2=c.getContext('2d'),top=LTOP_WOOD.ground;g2.drawImage(src,-200,0);
+    g2.globalCompositeOperation='destination-in';g2.beginPath();g2.moveTo(0,0);g2.lineTo(w,0);g2.lineTo(w,top+4);
+    for(let y=top+4;y<=h;y+=2)g2.lineTo(w-Math.pow((y-top-4)/(h-top-4),1.4)*22-Math.sin(y*.7)*1.5,y);g2.lineTo(0,h);g2.closePath();g2.fill();
+    g2.globalCompositeOperation='source-atop';const sh=g2.createLinearGradient(w-26,0,w,0);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(4,14,10,.6)');
+    g2.fillStyle=sh;g2.fillRect(0,top+3,w,h);ART.cap0=c}
   setLevel(LVL);
 }
 // smoothing for a sprite drawn k world units per sheet pixel: when it is enlarged on screen the cheap filter
@@ -232,12 +240,10 @@ function area(i){
   small.sort((a,b)=>LV[b.n][3]-LV[a.n][3]); // tall ones behind short ones
   for(let k=0;k<3;k++)front.push({n:pick(FRONT),x:X+r()*(W-14),flip:r()<.5});
   for(let k=0;k<3;k++)hang.push({n:pick(HANG),x:X+k*W/3+r()*W/3-14,y:-4-r()*5,flip:r()<.5});
-  if(i>0&&r()<.8){const t=pick(['rockA','rockB','log','stone']),w=LV[t][2]*TS;
-    plats.push({n:t,x:X+36+r()*(W-72-w),w,y:GY-29})}
   const solid=i>0&&r()<.35; // some areas have solid rock under the ledge instead of the pool
   const nf=i===0?1:solid?0:Math.floor(r()*3);
   for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+118:X+16+k*120+r()*80});
-  const a={big,small,front,hang,plats,falls,solid};AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
+  const a=course({big,small,front,hang,plats,falls,solid},i,X);AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
 }
 // ================= Wispwood: the second level (source-sheets/level/wispwood) =================
 // A darker, moonlit wood cut from your Wispwood scenery sheet: [x, y, w, h] in scenery.webp
@@ -262,7 +268,7 @@ function setLevel(n){
   LVL=n;const L=LEVELS[n];try{localStorage.setItem('laststand-level',n)}catch(e){}
   LV=L.LV();LTOP=L.LTOP();LIGHTS=L.LIGHTS();BIG=L.BIG();SMALL=L.SMALL();FRONT=L.FRONT();HANG=L.HANG();
   ({PS,TS,IS,FK,HGK,TUFT0}=L);GTOP=GY-LTOP.ground*TS;
-  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
+  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.cap=ART[k+'cap0'];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
   AREAS.clear();
 }
 function wispArea(i,r,X,pick){
@@ -277,11 +283,59 @@ function wispArea(i,r,X,pick){
   small.sort((a,b)=>LV[b.n][3]-LV[a.n][3]);
   for(let k=0;k<3;k++)front.push({n:pick(FRONT),x:X+r()*(W-14),flip:r()<.5});
   for(let k=0;k<3;k++)hang.push({n:pick(HANG),x:X+k*W/3+r()*W/3-14,y:-4-r()*5,flip:r()<.5});
-  if(i>0&&r()<.8){const t=pick(['platM','platS','platB','platC']),w=LV[t][2]*TS;plats.push({n:t,x:X+36+r()*(W-72-w),w,y:GY-29})}
   const solid=i>0&&r()<.3,nf=i===0?1:solid?0:Math.floor(r()*3);
   for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+128:X+16+k*120+r()*80});
-  const a={big,small,front,hang,plats,falls,solid};AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
+  const a=course({big,small,front,hang,plats,falls,solid},i,X);AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
 }
+// ================= the course: valleys to jump and steps to climb =================
+// Each area from the second on gets a valley (a narrow one to leap, or a wide one with a stepping stone in it) and/or
+// a staircase: a low post from the ground, a floating ledge above it, and a tall trunk or stump above that.
+// The knight jumps about 33 high and 32 across, so each step is at most about 22 above the last.
+// Posts are drawn from your pieces; [left, right] of the top you stand on and its row, in the piece's pixels.
+const POSTS={stump:{top:[20,88],row:4},trunkB:{top:[5,48],row:1,stack:1,k:.4},pillar:{top:[6,74],row:5},stumpH:{top:[112,240],row:10}};
+const COURSE=[{low:'stump',high:'trunkB',float:['stone','rockB','log'],stone:['rockA']},
+              {low:'pillar',high:'stumpH',float:['platS','platM'],stone:['platC','platB']}];
+function post(n,x,height){   // a post standing on the ground whose top is `height` above it, its top's left edge at x
+  const P=POSTS[n],b=LV[n],k=P.k||(height+3)/(b[3]-P.row);
+  return {n,x,w:(P.top[1]-P.top[0])*k,y:GY-height,k,sx:P.top[0],sy:P.row,stack:P.stack,post:1}}
+function float(n,x,height){return {n,x,w:LV[n][2]*TS,y:GY-height}}
+function course(a,i,X){
+  const r=rng(i*733+91);for(let k=0;k<5;k++)r();
+  const C=COURSE[LVL],pick=l=>l[Math.floor(r()*l.length)],pits=[],plats=[];
+  if(i>0){
+    let pit=r()<(i===1?.45:.65),stairs=r()<.6;if(!pit&&!stairs)stairs=r()<.5;
+    const order=r()<.5?['pit','stairs']:['stairs','pit'];let c=X+44;
+    for(const f of order){
+      if(f==='pit'&&pit){const wide=i>1&&r()<.45,w=wide?46+r()*14:19+r()*5,x=c+r()*14;if(x+w>X+W-26)continue;
+        pits.push({a:x,b:x+w});
+        if(wide){const s=pick(C.stone),q=float(s,0,13+r()*4);q.x=x+w/2-q.w/2;plats.push(q)}   // a stepping stone in the middle
+        c=x+w+22}
+      if(f==='stairs'&&stairs){const x=c+r()*10,s1=post(C.low,x,18+r()*3);
+        const f2=float(pick(C.float),0,38+r()*4);f2.x=s1.x+s1.w-5;
+        const tall=r()<.75,s3=tall?post(C.high,0,58+r()*4):null;if(s3)s3.x=f2.x+f2.w-4;
+        const end=(s3||f2).x+(s3||f2).w;if(end>X+W-20)continue;
+        plats.push(s1,f2);if(s3)plats.push(s3);c=end+22}
+    }
+    if(!pits.length&&!plats.length){const q=float(pick(C.float),0,29);q.x=X+36+r()*(W-72-q.w);plats.push(q)}
+  }
+  a.pits=pits;a.plats=plats;
+  // nothing stands in a valley: no trees, plants or waterfalls over the drop
+  const clear=(x0,x1)=>!pits.some(p=>x1>p.a-4&&x0<p.b+4);
+  a.big=a.big.filter(q=>q.kit?clear(q.x-12,q.x+12):clear(q.x+LV[q.n][2]*PS*.2,q.x+LV[q.n][2]*PS*.8));
+  for(const k of ['small','front'])a[k]=a[k].filter(q=>clear(q.x,q.x+LV[q.n][2]*(k==='small'?IS:FK)));
+  a.falls=a.falls.filter(f=>clear(f.x-10,f.x+FALL_BOX[f.n]*FS+10));
+  return a}
+// the valley under x, if any (shrunk by m on each side)
+function pitAt(x,m=0){const a=area(Math.max(0,Math.floor(x/W)));for(const p of a.pits)if(x>p.a+m&&x<p.b-m)return p;return null}
+// keep an enemy on its own stretch of ground between valleys: move it off any drop, and fence its walk
+function fence(z,m){const a=area(z.home);
+  for(const p of a.pits){if(z.x>p.a-m&&z.x<p.b+m)z.x=(z.x-p.a<p.b-z.x&&p.a-m-z.lo>20)||p.b+m>z.hi-20?p.a-m:p.b+m}
+  for(const p of a.pits){if(p.b<=z.x)z.lo=Math.max(z.lo,p.b+m);else z.hi=Math.min(z.hi,p.a-m)}
+  z.tx=z.x;return z}
+function drawPlat(q){
+  if(!q.post)return blit(q.n,q.x-S.cam,q.y-LTOP[q.n]*TS+LV[q.n][3]*TS,TS);
+  const b=LV[q.n],x=q.x-S.cam-q.sx*q.k;let y=q.y-q.sy*q.k;
+  do{cx.drawImage(ART.lv,b[0],b[1],b[2],b[3],x,y,b[2]*q.k,b[3]*q.k);y+=b[3]*q.k-1}while(q.stack&&y<GY+4)}
 function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);return out}
 // a waterfall: the lip and the splash stay put, the column between them streams downward
 // ================= waterfalls: the Woodland Spring kit (source-sheets/level/woodland-spring) =================
@@ -404,7 +458,7 @@ function pframe(){
   if(p.pound)return A.smash[3];
   if(p.impact>0)return A.smash[5];
   if(p.atk>=0)return A.smash[ATK.findIndex(t=>p.atk<t)];
-  if(p.y>0&&!p.on)return A.jump[p.vy>0?1:2];
+  if((p.y>0||p.fall)&&!p.on)return A.jump[p.vy>0?1:2];
   if(p.land>0)return A.jump[3];
   if(p.walk)return A.walk[(p.walk|0)%9];
   return A.idle[(S.clock*5|0)%5];
@@ -728,17 +782,18 @@ function spawnArea(i){
     const z={x,home:i,lo,hi,tx:x,pause:Math.random()*2,al:0,face:Math.random()<.5?1:-1,st:'walk',t:0,wt:Math.random()*9,hp:scout?2:4,kind:scout?1:0,
       sp:scout?30:16+Math.min(10,i*1.5),hit:0,kb:0,cd:.4+Math.random()*.6,seed:Math.random()*5};
     for(const t of ENEMY_TYPES)if(i>=t.from&&Math.random()<t.chance){z.type=t.name;z.kind=0;z.hp=t.hp;z.sp=t.speed+Math.min(8,i);break}
-    S.zs.push(z)}
+    S.zs.push(fence(z,24))}
   // a heart bloom in every other area: smash it to win back a lost heart
   S.blooms=S.blooms.filter(b=>b.x>S.cam-W);
   if(i%2===1)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0,kind:'heart'});
   if(i%4===2)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0,kind:'duck'});   // a duck shrine every fourth area
+  for(const b of S.blooms){const p=pitAt(b.x,-12);if(p)b.x=p.b+16}   // never in a valley
   // a kettleslug from the third area on (always in the third, then most areas)
   if(i===2||(i>2&&r()<.6)){S.left[i]++;const x=hi-50-r()*40;
-    S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:KETTLE_HP,kind:0,kettle:1,sp:0,hit:0,kb:0,cd:1.5,seed:Math.random()*5})}
+    S.zs.push(fence({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:KETTLE_HP,kind:0,kettle:1,sp:0,hit:0,kb:0,cd:1.5,seed:Math.random()*5},40))}
   const toads=i>=4?2:i>=1?1:0;S.left[i]+=toads;   // milltoads from the second area on
   for(let k=0;k<toads;k++){const x=lo+60+(k+.5)*(hi-lo-80)/toads+(r()-.5)*30;
-    S.zs.push({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:TOAD_HP,kind:0,toad:1,sp:0,hit:0,kb:0,cd:1,seed:Math.random()*5})}
+    S.zs.push(fence({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:TOAD_HP,kind:0,toad:1,sp:0,hit:0,kb:0,cd:1,seed:Math.random()*5},40))}
 }
 // frame in a standard sheet for the same moment
 function stdFrame(z){
@@ -805,7 +860,7 @@ function updZ(z,dt){
   else if((z.pause-=dt)<=0){const d=z.tx-z.x;
     if(Math.abs(d)<2){z.tx=z.lo+Math.random()*(z.hi-z.lo);z.pause=1+Math.random()*2.5}
     else{z.face=d>0?1:-1;z.x+=z.face*z.sp*.45*dt;z.wt+=dt*z.sp*.3;z.moving=1}}
-  z.x=Math.max(z.lo-20,Math.min(z.hi+20,z.x));
+  z.x=Math.max(z.lo-20,Math.min(z.hi+20,z.x));{const q=pitAt(z.x,-8);if(q)z.x=z.x-q.a<q.b-z.x?q.a-8:q.b+8}
 }
 
 function update(dt){
@@ -814,7 +869,7 @@ function update(dt){
   S.parts.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=220*dt;if(q.y>GY+1){q.y=GY+1;q.vx*=.5;q.vy=0}q.l-=dt});
   S.parts=S.parts.filter(q=>q.l>0);
   S.pops.forEach(q=>q.t+=dt);S.pops=S.pops.filter(q=>q.t<1.1);
-  if(S.mode==='over'){p.dead+=dt;S.zs.forEach(z=>updZ(z,dt));return}
+  if(S.mode==='over'){p.dead+=dt;if(p.fall&&p.y>-200){p.vy-=420*dt;p.y+=p.vy*dt}S.zs.forEach(z=>updZ(z,dt));return}
   if(S.mode!=='play')return;
   // knight
   if(p.pw===undefined)p.pw=-1;p.chg=p.chg||0;
@@ -822,21 +877,21 @@ function update(dt){
   const mv=(keys.r?1:0)-(keys.l?1:0),busy=p.atk>=0||p.impact>0||p.inv>1.05||p.pw>=0||p.chg>TAP||p.duck>=0||p.th>=0;
   if(p.duck===undefined)p.duck=-1;
   const cDown=keys.c&&!cWas;cWas=keys.c;
-  if(cDown&&S.thReady&&!busy&&(p.y<=0||p.on)){S.thReady=0;S.kills=0;p.th=0;p.tt=TH_MS[0];p.trel=0;p.thold=0;p.tstruck=new Set();p.walk=0;
+  if(cDown&&S.thReady&&!busy&&(p.y<=0&&!p.fall||p.on)){S.thReady=0;S.kills=0;p.th=0;p.tt=TH_MS[0];p.trel=0;p.thold=0;p.tstruck=new Set();p.walk=0;
     snd(400,.5,'sawtooth',.04,1400)}
   if(p.th>=0)updThunder(dt);
-  if(duckKey&&S.duckReady&&!busy&&(p.y<=0||p.on)){S.duckReady=0;p.duck=0;p.walk=0;snd(700,.1,'square',.04,1100)}
+  if(duckKey&&S.duckReady&&!busy&&(p.y<=0&&!p.fall||p.on)){S.duckReady=0;p.duck=0;p.walk=0;snd(700,.1,'square',.04,1100)}
   duckKey=0;
   if(p.duck>=0)updDuck(dt);
   if(mv&&!busy){p.face=mv;p.x+=mv*40*dt;p.walk+=dt*13;
-    if((p.y<=0||p.on)&&(p.dust-=dt)<0){p.dust=.12;burst(p.x-p.face*4,GY-1-p.y,2,DUST,30,.4)}}
+    if((p.y<=0&&!p.fall||p.on)&&(p.dust-=dt)<0){p.dust=.12;burst(p.x-p.face*4,GY-1-p.y,2,DUST,30,.4)}}
   else p.walk=0;
   if(p.kb){p.x+=p.kb*dt;p.kb*=.85;if(Math.abs(p.kb)<2)p.kb=0}
   jb-=dt;ab-=dt;p.impact=Math.max(0,p.impact-dt);
-  if((keys.u||jb>0)&&(p.y<=0||p.on)&&p.land<=0&&(!busy||p.atk>ATK[HIT+1])){jb=0;p.atk=-1;p.vy=168;p.on=0;p.y+=.01;snd(220,.12,'square',.035,520);burst(p.x,GY-p.y,5,DUST,40)}
+  if((keys.u||jb>0)&&(p.y<=0&&!p.fall||p.on)&&p.land<=0&&(!busy||p.atk>ATK[HIT+1])){jb=0;p.atk=-1;p.vy=168;p.on=0;p.y+=.01;snd(220,.12,'square',.035,520);burst(p.x,GY-p.y,5,DUST,40)}
   if(ab>0&&!busy&&!p.pound){ab=0;
     if(p.y>6){p.pound=1;p.on=0;p.vy=p.vy>0?-60:p.vy;snd(500,.15,'square',.04,900)}
-    else if(p.y<=0||p.on)p.chg=.001;} // on the ground the swing waits for release: a tap smashes, a hold charges
+    else if(p.y<=0&&!p.fall||p.on)p.chg=.001;} // on the ground the swing waits for release: a tap smashes, a hold charges
   // holding SMASH: charge up; letting go fires a normal smash, or the power attack when fully charged
   if(p.chg>0){
     if(keys.f&&S.mode==='play'){const was=p.chg;p.chg+=dt;
@@ -861,9 +916,14 @@ function update(dt){
   // floating platforms: land on them from above, walk off the end to drop; a ground pound smashes straight through
   const plats=nearPlats(),over=q=>p.x>q.x+3&&p.x<q.x+q.w-3;
   if(p.on&&!plats.some(q=>over(q)&&Math.abs(GY-q.y-p.y)<.5)){p.on=0;p.vy=0}
-  if(p.y>0&&!p.on){const was=p.y;p.vy-=(p.pound?1200:420)*dt;p.y+=p.vy*dt;
+  // valleys: step over the edge and you drop; the walls hold you in on the way down, and the bottom is the end
+  if(!p.fall&&p.y<=0&&!p.on){const q=pitAt(p.x,3);if(q){p.fall=q;p.vy=Math.min(p.vy,0);p.y=-.01;p.pound=0;p.chg=0;p.pw=-1;p.atk=-1}}
+  if(p.fall){if(p.y<-1)p.x=Math.max(p.fall.a+5,Math.min(p.fall.b-5,p.x));
+    if(p.y<-70&&S.mode==='play'){S.hp=0;S.mode='over';p.dead=0;p.inv=0;S.shake=6;snd(160,.6,'square',.07,40);
+      if(S.score>best){best=S.score;try{localStorage.setItem('laststand-best',best)}catch(e){}}}}
+  if((p.y>0||p.fall)&&!p.on){const was=p.y;p.vy-=(p.pound?1200:420)*dt;p.y+=p.vy*dt;
     if(p.vy<0&&!p.pound)for(const q of plats){const h=GY-q.y;if(over(q)&&was>=h-.01&&p.y<=h){p.y=h;p.vy=0;p.on=1;p.land=.1;burst(p.x,q.y,6,DUST,50);snd(80,.08,'square',.03,50)}}
-    if(p.y<=0){p.y=0;p.vy=0;p.land=.1;burst(p.x,GY,6,DUST,50);if(p.pound){p.pound=0;p.land=0;p.impact=.25;pound()}else snd(80,.08,'square',.03,50)}}
+    if(p.y<=0&&!p.fall&&!pitAt(p.x,3)){p.y=0;p.vy=0;p.land=.1;burst(p.x,GY,6,DUST,50);if(p.pound){p.pound=0;p.land=0;p.impact=.25;pound()}else snd(80,.08,'square',.03,50)}}
   p.inv=Math.max(0,p.inv-dt);
   // camera and areas
   // the camera simply follows you; the forest goes on as far as you walk
@@ -905,12 +965,37 @@ function drawWorld(){
   const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
   for(const a of as)for(const q of a.big)q.kit?kitTree(q.kit,q.x-S.cam):(blit(q.n,q.x-S.cam,GY+3,PS,q.flip),propLights(q));
   for(const a of as)for(const q of a.small){item(q,GY+2,IS);if(LVL)propLights(q,IS,GY+2)}
+  for(const a of as)for(const q of a.plats)if(q.post)drawPlat(q);   // posts stand in the ground, so the ledge's grass covers their feet
+  const pits=[];for(const a of as)pits.push(...a.pits);
+  cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.b+capW()-S.cam,Y0,p.a-p.b-2*capW(),VH+10);cx.clip('evenodd')}
   tiled(ART.water,1,WTOP,ART.water.width*.3,ART.water.height*.3);
   for(let i=Math.max(0,a0-1);i<=a0+2;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
     cx.save();cx.beginPath();cx.rect(x0,Y0,W,VH);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
   tiled(ART.ground,1,GTOP,ART.ground.width*TS,ART.ground.height*TS);
+  cx.restore();
+  for(const p of pits)drawPit(p);
   for(const a of as)for(const f of a.falls)waterfall(f,f.x-S.cam);
-  for(const a of as)for(const q of a.plats)blit(q.n,q.x-S.cam,q.y-LTOP[q.n]*TS+LV[q.n][3]*TS,TS);
+  for(const a of as)for(const q of a.plats)if(!q.post)drawPlat(q);
+}
+// a valley: darkness falling away between two rounded ends of the ledge
+const capW=()=>ART.cap.width*TS;   // how far each end piece reaches back over the ledge
+function drawPit(p){
+  const cw0=ART.cap.width*TS,xa=p.a-S.cam,xb=p.b-S.cam,x0=xa-cw0,x1=xb+cw0,top=GY,bot=Y0+VH,[c0,c1]=LVL?['20,14,48','3,2,8']:['10,30,22','1,6,4'];
+  cx.save();cx.beginPath();cx.rect(x0-.5,top,x1-x0+1,bot-top);cx.clip();
+  // the far wall of the drop: the ledge's rock, deep in shadow and falling away to black
+  const rw=ART.rock.width*TS*.8,rh=ART.rock.height*TS*.8;for(let x=x0-((p.a*.7)%rw);x<x1;x+=rw)for(let y=top+4;y<bot;y+=rh-1)cx.drawImage(ART.rock,x,y,rw+.3,rh);
+  const gr=cx.createLinearGradient(0,top,0,bot);gr.addColorStop(0,`rgba(${c0},.55)`);gr.addColorStop(.35,`rgba(${c1},.85)`);gr.addColorStop(1,`rgb(${c1})`);
+  cx.fillStyle=gr;cx.fillRect(x0-1,top,x1-x0+2,bot-top);
+  for(const [x,d] of [[xa,1],[xb,-1]]){const s=cx.createLinearGradient(x,0,x+d*6,0);s.addColorStop(0,`rgba(${c1},.9)`);s.addColorStop(1,`rgba(${c1},0)`);
+    cx.fillStyle=s;cx.fillRect(Math.min(x,x+d*6),top,6,bot-top)}   // the walls close in at the sides
+  cx.restore();
+  const cap=ART.cap,cw=cw0,ch=cap.height*TS;
+  cx.save();cx.translate(xa,GTOP);cx.drawImage(cap,-cw,0,cw,ch);cx.restore();     // the ledge's end, left of the drop
+  cx.save();cx.translate(xb,GTOP);cx.scale(-1,1);cx.drawImage(cap,-cw,0,cw,ch);cx.restore();   // and mirrored on the right
+  // moss and vines spilling over both lips
+  const hang=LVL?['moss1','moss3','moss2']:['moss','vines','bushhang'],k=LVL?.17:.2;
+  for(const [x,d,j] of [[xa,1,0],[xb,-1,1]]){const n=hang[Math.floor(hash(p.a*.37+j)*hang.length)],w=LV[n][2]*k;
+    blit(n,d>0?x-w*.75:x-w*.25,GTOP+3,k,d<0,1)}
 }
 function drawFront(){
   const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
@@ -962,7 +1047,7 @@ function drawKnight(){
   const p=S.p,fr=pframe(),white=S.mode==='play'&&p.inv>1.22;
   // shadow on whatever is below: the ledge you're over, or the ground
   let sh=0;if(S.mode!=='over'||p.on)for(const q of nearPlats()){const h=GY-q.y;if(p.x>q.x+3&&p.x<q.x+q.w-3&&p.y>=h-.01&&h>sh)sh=h}
-  shadow(p.x-S.cam,GY-sh,S.mode==='over'&&p.dead>.3?14:9,p.y-sh);
+  if(!p.fall)shadow(p.x-S.cam,GY-sh,S.mode==='over'&&p.dead>.3?14:9,p.y-sh);   // no shadow down a valley
   if(S.mode==='over'||!(p.inv>0&&p.inv<1.05&&(p.inv*12|0)%2))(fr>=500?spr(cx,ART.kth,THF,fr-500,p.x-S.cam,GY+FOOT-p.y,p.face,HK):fr>=300?drawDuck(fr-300):fr>=200?spr(cx,ART.kp,PF,fr-200,p.x-S.cam,GY+FOOT-p.y,p.face,HK):spr(cx,white?ART.kW:ART.k,KF,fr,p.x-S.cam,GY+FOOT-p.y,p.face,HK));
 }
 function drawZ(z){
@@ -990,7 +1075,9 @@ function draw(){
   drawKnight();drawWind();
   list.filter(z=>z.st!=='ko').forEach(drawZ);
   drawDuckFire();drawThunder();
-  tiled(ART.tufts,1,GTOP+FOOT-.4+TUFT0*TS,ART.tufts.width*TS,ART.tufts.height*TS); // a row of grass blades in front of the feet
+  {const pits=[];const a0=Math.floor(S.cam/W);for(let i=Math.max(0,a0-1);i<=a0+2;i++)pits.push(...area(i).pits);
+  cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.a-S.cam,Y0,p.b-p.a,VH+10);cx.clip('evenodd')}
+  tiled(ART.tufts,1,GTOP+FOOT-.4+TUFT0*TS,ART.tufts.width*TS,ART.tufts.height*TS);cx.restore()} // a row of grass blades in front of the feet
   drawFront();
   cx.imageSmoothingEnabled=false;
   for(const q of S.parts){cx.fillStyle=q.c;cx.fillRect(Math.round((q.x-S.cam)*2)/2,Math.round(q.y*2)/2,1,1)}
