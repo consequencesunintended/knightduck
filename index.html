@@ -236,7 +236,7 @@ function area(i){
   for(let k=0;k<3;k++)front.push({n:pick(FRONT),x:X+r()*(W-14),flip:r()<.5});
   for(let k=0;k<3;k++)hang.push({n:pick(HANG),x:X+k*W/3+r()*W/3-14,y:-4-r()*5,flip:r()<.5});
   const solid=i>0&&r()<.35; // some areas have solid rock under the ledge instead of the pool
-  const nf=i===0?1:solid?0:Math.floor(r()*3);
+  const nf=i===0?1:Math.floor(r()*3);
   for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+118:X+16+k*120+r()*80});
   const a=course({big,small,front,hang,plats,falls,solid},i,X);AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
 }
@@ -278,7 +278,7 @@ function wispArea(i,r,X,pick){
   small.sort((a,b)=>LV[b.n][3]-LV[a.n][3]);
   for(let k=0;k<3;k++)front.push({n:pick(FRONT),x:X+r()*(W-14),flip:r()<.5});
   for(let k=0;k<3;k++)hang.push({n:pick(HANG),x:X+k*W/3+r()*W/3-14,y:-4-r()*5,flip:r()<.5});
-  const solid=i>0&&r()<.3,nf=i===0?1:solid?0:Math.floor(r()*3);
+  const solid=i>0&&r()<.3,nf=i===0?1:Math.floor(r()*3);
   for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+128:X+16+k*120+r()*80});
   const a=course({big,small,front,hang,plats,falls,solid},i,X);AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
 }
@@ -378,7 +378,7 @@ function drawSpring(d,x,y,w,h,frame,seed=1){
 }
 // Each waterfall size is painted once, all 24 frames, at the scenery's own pixel density (1/FS px per world unit),
 // so the water is as fine as the ledge it pours from. It falls from just under the moss into the pool.
-const FALL_TOP=GY+5,FALL_BOX={fallS:52,fallM:87,fallL:150},FALL_BOT=WTOP+7,FALL_PX={fallS:46,fallM:80,fallL:136},FALL_SEED={fallS:3,fallM:1,fallL:2},FALL_CACHE={};
+const FALL_TOP=GY+5,FALL_BOX={fallS:52,fallM:87,fallL:150},FALL_BOT=Y0+VH+14,FALL_PX={fallS:46,fallM:80,fallL:136},FALL_SEED={fallS:3,fallM:1,fallL:2},FALL_CACHE={};
 function fallFrames(n){
   const key=n+LVL;if(FALL_CACHE[key])return FALL_CACHE[key];
   const w=FALL_PX[n],drop=Math.round((FALL_BOT-FALL_TOP)/FS),fr=[];
@@ -963,13 +963,14 @@ function drawWorld(){
   for(const a of as)for(const q of a.plats)if(q.post)drawPlat(q);   // posts stand in the ground, so the ledge's grass covers their feet
   const pits=[];for(const a of as)pits.push(...a.pits);
   cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.b+BANK_IN.R-S.cam,Y0,p.a-p.b-BANK_IN.L-BANK_IN.R,VH+10);cx.clip('evenodd')}
-  tiled(ART.water,1,WTOP,ART.water.width*.3,ART.water.height*.3);
-  for(let i=Math.max(0,a0-1);i<=a0+2;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
-    cx.save();cx.beginPath();cx.rect(x0,Y0,W,VH);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
+  // under the ledge the rock goes on down out of sight, as if the forest stands on an endless mountain
+  {const rw=ART.rock.width*TS,rh=ART.rock.height*TS;for(let y=GTOP+14;y<Y0+VH;y+=rh-1)tiled(ART.rock,1,y,rw,rh)}
   tiled(ART.ground,1,GTOP,ART.ground.width*TS,ART.ground.height*TS);
   cx.restore();
   for(const p of pits)drawPit(p);
   for(const a of as)for(const f of a.falls)waterfall(f,f.x-S.cam);
+  {const c=LVL?'4,3,12':'3,10,8',gr=cx.createLinearGradient(0,GY+18,0,Y0+VH);   // deeper down it all fades into the dark, like the banks
+    gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(1,`rgba(${c},.88)`);cx.fillStyle=gr;cx.fillRect(0,GY+18,VW,Y0+VH-GY-18)}
   for(const a of as)for(const q of a.plats)if(!q.post)drawPlat(q);
 }
 // a valley, from your Bottomless Pits kit: a takeoff bank and a landing bank, 536x576 each, the ground's surface on row 64;
