@@ -479,9 +479,12 @@ const HEROES=[
 const PIP_FEET=[[80,121],[79,121],[77,121],[78,121],[80,121],[79,121],[77,121],[78,121],[76,121],[71,121],[71,121],[71,121],[71,121],[71,121],[76,121],[76,121],[82,164],[99,164],[82,164],[71,164],[67,164],[67,164],[73,164],[80,164],[80,134],[71,134],[76,134],[71,134],[71,134],[71,134],[71,134],[71,134]];
 const PIP_KF=PIP_FEET.map(([x,y],i)=>[(i%8)*185,(i/8|0)*175,185,175,x,y]),KNIGHT_KF=KF.slice();
 HEROES[0].kf=KNIGHT_KF;HEROES[1].kf=PIP_KF;
+// her sheet is laid out differently: 0-7 walk, 8 crouch, 9-13 jump, 14-15 landing, 16-22 smash, 23-26 standing, 27-28 hurt, 29-31 down
+HEROES[0].anim=JSON.parse(JSON.stringify(A));
+HEROES[1].anim={idle:[23,24,26,24],walk:[0,1,2,3,4,5,6,7],smash:[16,17,18,19,20,21,22],jump:[8,10,12,14],hurt:[27,28],ko:[29,30,31]};
 let HERO=0;try{HERO=+localStorage.getItem('laststand-hero')===1?1:0}catch(e){}
 const HR=()=>HEROES[HERO];
-function setHero(n){HERO=n;Object.assign(ART,HEROES[n].art);KF.splice(0,KF.length,...HEROES[n].kf);sheetDone=0;try{localStorage.setItem('laststand-hero',n)}catch(e){}}
+function setHero(n){HERO=n;Object.assign(ART,HEROES[n].art);KF.splice(0,KF.length,...HEROES[n].kf);for(const k in A)A[k]=HEROES[n].anim[k].slice();sheetDone=0;try{localStorage.setItem('laststand-hero',n)}catch(e){}}
 function pickHero(){setHero(HERO^1);snd(660,.08,'square',.04,990)}
 const quit=()=>window.desktop?.quit?.();
 
@@ -535,8 +538,8 @@ function pframe(){
   if(p.atk>=0)return A.smash[ATK.findIndex(t=>p.atk<t)];
   if((p.y>0||p.fall)&&!p.on)return A.jump[p.vy>0?1:2];
   if(p.land>0)return A.jump[3];
-  if(p.walk)return A.walk[(p.walk|0)%9];
-  return A.idle[(S.clock*5|0)%5];
+  if(p.walk)return A.walk[(p.walk|0)%A.walk.length];
+  return A.idle[(S.clock*(HR().drill?3:5)|0)%A.idle.length];   // Pip breathes a little slower
 }
 function hitZone(x0,x1,dmg,kb){
   let n=0;
