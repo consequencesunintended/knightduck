@@ -62,6 +62,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
     <span>Hold <kbd>E</kbd> beside a crate and walk to push or pull it; stand on it to reach high ledges</span>
+    <span>On the title screen <kbd>↑</kbd> <kbd>↓</kbd> picks your hero: Sir Knight, or Pip whose acorns knock out toads but bounce off a kettleslug's shell</span>
     <span>Every 10 kills earn a thunderstrike: hold <kbd>C</kbd>, release to strike everything ahead, big ones too</span>
     <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
     <span>Kettleslugs boil over and explode when set on fire: breathe the duck from far away</span>
@@ -95,6 +96,8 @@ function rng(seed){let s=(seed*9301+49297)%233280||1;return()=>(s=(s*16807)%2147
 // where each image lives (see README.md for the folder layout)
 const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/knight-power.png',
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
+  'pip.png':'assets/pip/knight.png','pip-pow.png':'assets/pip/knight-power.png','pip-sp.png':'assets/pip/duck-special.png','pip-acorn.png':'assets/pip/duck-fire.png',
+  'pip-th.png':'assets/pip/knight-thunder.png','pip-crate.png':'assets/pip/knight-crate.png','pip-light.png':'assets/pip/lightning.png',
   'kth.png':'assets/knight/knight-thunder.png','kcrate.png':'assets/knight/knight-crate.png','crate.png':'assets/level/crate.png','light.png':'assets/knight/lightning.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
   'toad.png':'assets/enemies/milltoad/milltoad.webp',
@@ -118,7 +121,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='13';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='14';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -136,7 +139,10 @@ function tint(img,filter){const c=mk(img.width,img.height),g=c.getContext('2d');
 function whiteOf(img){const c=mk(img.width,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);return c}
 function mirrorPair(img){const c=mk(img.width*2,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.translate(img.width*2,0);g.scale(-1,1);g.drawImage(img,0,0);return c}
 function prepArt(){
-  ART.k=IMG['knight.png'];ART.kW=whiteOf(ART.k);ART.kp=IMG['kpow.png'];ART.dk=IMG['Duck-Special.png'];ART.df=IMG['Duck-Fire.png'];ART.kth=IMG['kth.png'];ART.kc=IMG['kcrate.png'];ART.crate=IMG['crate.png'];ART.lt=IMG['light.png'];ART.burn=IMG['Grimcap-Burn.png'];
+  HEROES[0].art={k:IMG['knight.png'],kp:IMG['kpow.png'],dk:IMG['Duck-Special.png'],df:IMG['Duck-Fire.png'],kth:IMG['kth.png'],kc:IMG['kcrate.png'],lt:IMG['light.png']};
+  HEROES[1].art={k:IMG['pip.png'],kp:IMG['pip-pow.png'],dk:IMG['pip-sp.png'],df:IMG['pip-acorn.png'],kth:IMG['pip-th.png'],kc:IMG['pip-crate.png'],lt:IMG['pip-light.png']};
+  for(const h of HEROES)h.art.kW=whiteOf(h.art.k);
+  setHero(HERO);ART.crate=IMG['crate.png'];ART.burn=IMG['Grimcap-Burn.png'];
   ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
@@ -462,6 +468,16 @@ function pop(x,y,s,c){S.pops.push({x,y,s,c,t:0})}
 function start(){S=fresh('play');paused=0;snd(440,.15,'square',.05,880)}
 let paused=0;
 function pickLevel(){setLevel(LVL^1);snd(520,.08,'square',.04,780)}
+// ---------- the heroes: the knight with his duck, or Pip the mouse with her acorn mallet (your Pip-Acorn kit) ----------
+// Pip's sheets are drop-in swaps for the knight's (same cells, same anchors). Her special hurls a volley of acorns
+// instead of fire: it knocks out mushrooms and toads (no fan blows acorns back), but bounces off a kettleslug's shell.
+const HEROES=[
+  {name:'SIR KNIGHT',sp:'DUCK',col:'#cfe0ea',bolt:['#ffffff','#bff4ff','#5fd0ff','#2a8fe0'],flash:'225,248,255'},
+  {name:'PIP',sp:'ACORNS',col:'#ffb6a8',acorns:1,bolt:['#fff6c8','#c8e86a','#7cb83a','#8a5a2b'],flash:'236,255,214'}];
+let HERO=0;try{HERO=+localStorage.getItem('laststand-hero')===1?1:0}catch(e){}
+const HR=()=>HEROES[HERO];
+function setHero(n){HERO=n;Object.assign(ART,HEROES[n].art);sheetDone=0;try{localStorage.setItem('laststand-hero',n)}catch(e){}}
+function pickHero(){setHero(HERO^1);snd(660,.08,'square',.04,990)}
 const quit=()=>window.desktop?.quit?.();
 
 // ---------- the knight ----------
@@ -547,16 +563,25 @@ function pound(){
 function updDuck(dt){
   const p=S.p,was=p.duck;p.duck+=dt;
   const fa=DUCK.fireAt/1000;
-  if(was<fa&&p.duck>=fa){snd(90,.9,'sawtooth',.09,240);snd(300,.9,'square',.03,120);S.shake=4}
-  if(p.duck>=fa&&p.duck<FIRE_END-.1)S.shake=Math.max(S.shake,1.5);
+  if(was<fa&&p.duck>=fa){if(HR().acorns){snd(700,.25,'square',.04,300);snd(400,.3,'triangle',.04,200);S.shake=2}else{snd(90,.9,'sawtooth',.09,240);snd(300,.9,'square',.03,120);S.shake=4}}
+  if(p.duck>=fa&&p.duck<FIRE_END-.1&&!HR().acorns)S.shake=Math.max(S.shake,1.5);
   // from the moment the flame reaches out, anything in its path catches fire
-  const fx=fireStretch(),blown=fx<FIRE_X;
+  const fx=fireStretch(),blown=fx<FIRE_X&&!HR().acorns;
   // the wind from a fanning toad throws the flame back as embers at its tip
   if(blown&&p.duck>=DUCK.fireAt/1000&&p.duck<FIRE_END&&Math.random()<dt*40){const tip=(mouthX(0)+Math.max(...FIRE_FRONT)*fx)*HK;
     burst(p.x+p.face*tip,GY-10-Math.random()*8,2,SPARK,70,.4)}
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames)for(const z of S.zs){const rel=(z.x-p.x)*p.face,mx=mouthX(fi);
-    const back=(mx+FIRE_BACK[fi]*fx)*HK-6,front=(mx+FIRE_FRONT[fi]*fx)*HK+(blown?0:5);
+    const back=(mx+FIRE_BACK[fi]*fx)*HK-6,front=Math.min((mx+FIRE_FRONT[fi]*fx)*HK+(blown?0:5),HR().acorns?fireCut()+5:1e9);   // acorns stop at a shell
+    if(HR().acorns){if(z.st==='ko'||z.st==='boom'||z.st==='fuse'||(z.y||0)>=30)continue;
+      const [L,R]=z.kettle?kettleBody(z):[0,0],near=z.kettle?(p.face>0?L-p.x:p.x-R):rel;   // a shell is hit on its near side
+      if(!(near>Math.min(-4,back)-40&&near<front))continue;
+      if(z.kettle){if(!z.bounced||z.bounced<S.clock-.35){z.bounced=S.clock;   // the shell rings and the acorns bounce off
+        const nx=p.face>0?kettleBody(z)[0]:kettleBody(z)[1];for(let k=0;k<5;k++)S.parts.push({x:nx-p.face*2,y:GY-14-Math.random()*14,vx:-p.face*(40+Math.random()*70),vy:-70-Math.random()*70,l:.7,c:'#c8873e',acorn:1});
+        snd(1500,.05,'square',.04,2200);if(!z.bonkPop||z.bonkPop<S.clock-1.5){z.bonkPop=S.clock;pop(z.x,GY-46,'BOINK!','#ffe9a8')}}continue}
+      z.st='ko';z.t=0;z.kb=0;z.hp=0;if(z.toad)toadDie(z);else z.vy=Math.min(0,z.vy||0);
+      S.score+=z.toad?25:z.kind?20:10;burst(z.x,GY-14,8,['#c8873e','#8a5a2b','#e8c27a'],90,.5);
+      if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,Y0+50,'AREA CLEAR! +1','#ffd23a')}snd(240,.15,'square',.05,120);continue}
     if(z.toad)continue;   // toads don't burn; the squeezed flame stops well short of them
     if(z.kettle){if(z.st!=='ko'&&z.st!=='fuse'&&z.st!=='boom'&&rel>Math.min(-4,back)&&rel<front)kettleLight(z);continue}   // kettles don't burn: they boil over
     if(z.st!=='ko'&&rel>Math.min(-4,back)&&rel<front&&(z.y||0)<30){z.st='ko';z.burn=1;z.t=0;z.kb=0;z.vy=Math.min(0,z.vy||0);S.score+=z.kind?20:10;
@@ -568,7 +593,7 @@ function thunderKill(z){
   if(z.st==='ko'||z.st==='boom'||z.dead)return;
   z.hp=0;z.hit=.15;z.st='ko';z.t=0;z.kb=0;z.byThunder=1;z.counted=1;
   if(z.toad)toadDie(z);else if(!z.kettle){z.burn=1;z.vy=Math.min(0,z.vy||0)}   // mushrooms are left charred; kettles crack, they don't blow
-  burst(z.x,GY-12,14,['#ffffff','#bff4ff','#5fd0ff','#2a8fe0'],140,.8);
+  burst(z.x,GY-12,14,HR().bolt,140,.8);
   S.score+=z.toad||z.kettle?25:z.kind?20:10;
   if(--S.left[z.home]===0){if(S.hp<3)S.hp++;pop(z.x,Y0+50,'AREA CLEAR! +1','#ffd23a')}
 }
@@ -639,10 +664,12 @@ const fanning=z=>{if(!z.toad||z.st!=='guard')return false;const f=guardFrame(z);
 // whatever stands in front of the toad is safe too
 const toadFace=z=>(z.face<0?35:30)*HKT;
 function fireCut(){const p=S.p;let c=Infinity;
+  // a fan can't blow acorns back, but a kettleslug's shell stops them dead: the volley ends at its near side
+  if(HR().acorns){for(const z of S.zs){if(!z.kettle||z.st==='ko'||z.st==='boom')continue;const [L,R]=kettleBody(z),n=p.face>0?L-p.x:p.x-R;if(n>0)c=Math.min(c,n)}return c}
   for(const z of S.zs){const rel=(z.x-p.x)*p.face;if(rel>0&&fanning(z))c=Math.min(c,(rel-toadFace(z))*.6)}return c}
 // the flame's horizontal stretch: normally FIRE_X; against a fanning toad it's squeezed shorter so its
 // longest frame ends at the cut (its frames then grow and shrink in proportion, as usual)
-function fireStretch(){const cut=fireCut();if(cut===Infinity)return FIRE_X;
+function fireStretch(){const cut=fireCut();if(cut===Infinity||HR().acorns)return FIRE_X;
   const mx=mouthX(0);return Math.max(.12,Math.min(FIRE_X,(cut/HK-mx)/Math.max(...FIRE_FRONT)))}
 // a hit makes it flinch, which also stops a tongue that hasn't left its mouth yet
 function toadHit(z){if(z.st==='guard'||(z.st==='atk'&&z.t>=TOAD_OUT))return;z.st='hurt';z.t=0}
@@ -656,7 +683,7 @@ function updToad(z,dt){
     if(p.pw<0){if(Math.abs(p.kb)<40)p.kb=(p.x<z.x?-1:1)*60;hurtKnight(z.x)}}   // a power slam's lunge just stops at its body
   // the knight starts the duck facing it: fan on, and keep it spinning while the fire lasts
   const firing=p.duck>=0&&p.duck<FIRE_END,inPath=(z.x-p.x)*p.face>0&&Math.abs(dx)<170;
-  if(firing&&inPath&&z.st!=='guard'&&z.st!=='hurt'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-52,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
+  if(firing&&inPath&&!HR().acorns&&z.st!=='guard'&&z.st!=='hurt'){z.st='guard';z.t=0;z.rel=undefined;z.face=dx>0?1:-1;pop(z.x,GY-52,'FAN ON!','#bfe8ff');snd(200,.6,'triangle',.03,420)}
   if(z.st==='guard'){if(z.rel===undefined&&z.t>=18*.06&&!firing)z.rel=z.t;
     if(z.rel!==undefined&&z.t-z.rel>=11*.06){z.st='idle';z.t=0;z.cd=.6}return}
   if(z.st==='hurt'){if(z.t>=TOAD_LEN.hurt){z.st='idle';z.t=0;z.cd=.5}return}
@@ -702,7 +729,7 @@ const PICK={
   duck:{img:()=>ART.shrine,brk:[27,44,60],empty:()=>71,k:.42,by:90,glow:'120,220,255',
     need:()=>!S.duckReady,give(b){S.ducks=0;S.duckReady=1;S.duckAt=S.clock;S.shake=6;
       burst(b.x,GY-14,18,['#7fe8ff','#e8fbff','#ffd23a','#b9a6e8'],100,1);
-      pop(b.x,GY-44,'DUCK READY!','#7fe8ff');snd(1200,.08,'square',.05,300);snd(80,.6,'sawtooth',.08,40);snd(990,.3,'square',.04,1320)},bits:['#7fe8ff','#e8fbff']}};
+      pop(b.x,GY-44,HR().sp+' READY!','#7fe8ff');snd(1200,.08,'square',.05,300);snd(80,.6,'sawtooth',.08,40);snd(990,.3,'square',.04,1320)},bits:['#7fe8ff','#e8fbff']}};
 function bloomFrame(b){const P=PICK[b.kind||'heart'],t=S.clock-b.at;
   if(b.st==='idle')return ((S.clock+b.x*.013)*1000/90|0)%27;
   if(b.st==='break'){const f=t*1000/P.brk[2]|0;if(f<P.brk[1])return P.brk[0]+f;b.st='empty'}
@@ -963,7 +990,7 @@ function update(dt){
     // the slam: everything in front of you, and close behind, is knocked out
     if(was<SLAM_T&&p.pw>=SLAM_T){const n=hitZone(p.x-p.face*26,p.x+p.face*46,99,190);
       // only a slam that lands on a brute counts toward the duck
-      if(n&&!S.duckReady){S.duckAt=S.clock;if(++S.ducks>=DUCK_NEED){S.ducks=0;S.duckReady=1;pop(p.x,GY-60,'DUCK READY!','#ffd23a');snd(990,.12,'square',.05,1480);snd(1320,.2,'square',.05,1760)}else pop(p.x,GY-60,'DUCK '+S.ducks+'/'+DUCK_NEED,'#ffe9a8')}
+      if(n&&!S.duckReady){S.duckAt=S.clock;if(++S.ducks>=DUCK_NEED){S.ducks=0;S.duckReady=1;pop(p.x,GY-60,HR().sp+' READY!','#ffd23a');snd(990,.12,'square',.05,1480);snd(1320,.2,'square',.05,1760)}else pop(p.x,GY-60,'DUCK '+S.ducks+'/'+DUCK_NEED,'#ffe9a8')}
       for(let i=-1;i<=1;i+=2)for(let k=0;k<14;k++)S.parts.push({x:p.x+p.face*20+i*(4+k*3),y:GY-1,vx:i*(70+k*16),vy:-50-Math.random()*70,l:.55,c:DUST[k%3]});
       burst(p.x+p.face*24,GY-6,26,SPARK,170);S.shake=12;pop(p.x+p.face*20,GY-48,'MEGA BONK!','#ffd23a');snd(45,.7,'sawtooth',.14,20);snd(120,.3,'square',.08,30)}
     if(p.pw>=PW_END)p.pw=-1}
@@ -1100,13 +1127,14 @@ function drawDuckFire(){
   const fi=Math.floor((p.duck*1000-DUCK.fireAt)/DUCK.fire.ms);
   if(fi>=0&&fi<DUCK.fire.frames){const mx=mouthX(fi),my=DUCK_MOUTH[fi][1]-176;
     // a fanning toad ahead blows the flame back: it comes out shorter, bunches up taller and curls upward
-    const fx=fireStretch(),sq=1-fx/FIRE_X,fy=FIRE_Y*(1+sq*.2);
-    cx.save();cx.translate(mx,my);cx.rotate(-sq*.2);
+    const fx=fireStretch(),sq=HR().acorns?0:1-fx/FIRE_X,fy=FIRE_Y*(1+sq*.2);   // acorns just stop short; they don't curl like a blown flame
+    cx.save();if(HR().acorns){const cut=fireCut();if(cut<Infinity){cx.beginPath();cx.rect(-2000,-2000,cut/HK+2000,4000);cx.clip()}}   // acorns past a shell are gone (bounced)
+    cx.translate(mx,my);cx.rotate(-sq*.2);
     cx.drawImage(ART.df,(fi%5)*256,(fi/5|0)*64,256,64,-4*fx,-32*fy,256*fx,64*fy);cx.restore();
     // warm light thrown along the flame
-    const lx=mx+FIRE_FRONT[fi]*fx*.5,R=120+FIRE_FRONT[fi]*fx*.5;
+    if(!HR().acorns){const lx=mx+FIRE_FRONT[fi]*fx*.5,R=120+FIRE_FRONT[fi]*fx*.5;
     cx.globalCompositeOperation='lighter';const gr=cx.createRadialGradient(lx,my,6,lx,my,R);
-    gr.addColorStop(0,'rgba(255,150,40,.35)');gr.addColorStop(1,'rgba(255,120,20,0)');cx.fillStyle=gr;cx.fillRect(lx-R,my-R,2*R,2*R)}
+    gr.addColorStop(0,'rgba(255,150,40,.35)');gr.addColorStop(1,'rgba(255,120,20,0)');cx.fillStyle=gr;cx.fillRect(lx-R,my-R,2*R,2*R)}}
   cx.restore();
 }
 // the lightning: drawn after the enemies, like the duck's fire, so the bolt runs over whatever it hits
@@ -1154,7 +1182,9 @@ function draw(){
   cx.restore()} // a row of grass blades in front of the feet
   drawFront();
   cx.imageSmoothingEnabled=false;
-  for(const q of S.parts){cx.fillStyle=q.c;cx.fillRect(Math.round((q.x-S.cam)*2)/2,Math.round(q.y*2)/2,1,1)}
+  for(const q of S.parts){const x=Math.round((q.x-S.cam)*2)/2,y=Math.round(q.y*2)/2;
+    if(q.acorn){cx.fillStyle='#5a3a1c';cx.fillRect(x-1.5,y-1,3,1);cx.fillStyle='#c8873e';cx.fillRect(x-1,y,2,2);cx.fillStyle='#7ca83a';cx.fillRect(x,y-1.5,.5,.5);continue}   // a bounced acorn
+    cx.fillStyle=q.c;cx.fillRect(x,y,1,1)}
   for(const q of S.pops)txt(cx,q.s,Math.round(q.x-S.cam),Math.round(q.y-q.t*14),q.c,q.s.length>5?8:6,'center');
   cx.restore();
   // HUD
@@ -1178,18 +1208,19 @@ function draw(){
       cx.fillStyle=on?(flash>0||pulse?'#e8fbff':'#5fd0ff'):'#1f3a30';cx.fillRect(x,y0,sw,2);
       if(on){cx.fillStyle=pulse?'#ffffff':'#bff4ff';cx.fillRect(x,y0,sw,.6)}}
     if(S.thReady)txt(cx,padOn?'LB':'C',x0+THUNDER_NEED*(sw+gap)+1,y0-2,pulse?'#e8fbff':'#5fd0ff',5)}
-  if(S.flash>0){cx.fillStyle=`rgba(225,248,255,${Math.min(.55,S.flash*3)})`;cx.fillRect(0,0,W,H)}
+  if(S.flash>0){cx.fillStyle=`rgba(${HR().flash},${Math.min(.55,S.flash*3)})`;cx.fillRect(0,0,W,H)}
   if(S.mode==='play')txt(cx,'AREA '+(S.sec+1),W/2,6,'#eaf5e4',6,'center');
   const blinkOn=(Date.now()/450|0)%2;
   if(S.mode==='title'){
     cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,20,W,64);
     txt(cx,'LAST STAND',W/2,26,'#ffd23f',16,'center');
-    txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,45,'#eaf5e4',6,'center');
-    txt(cx,'<  '+LEVELS[LVL].name+'  >',W/2,57,LVL?'#b9a8ff':'#9fe07a',7,'center');   // left / right picks the level
-    txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,71,'#cfe8d2',6,'center');
+    txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,43,'#eaf5e4',6,'center');
+    txt(cx,(padOn?'UP/DOWN':DESKTOP?'UP/DOWN':'\u25b2')+'  HERO: '+HR().name,W/2,53,HR().col,6,'center');   // up / down picks the hero
+    txt(cx,'<  '+LEVELS[LVL].name+'  >',W/2,63,LVL?'#b9a8ff':'#9fe07a',7,'center');   // left / right picks the level
+    txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,75,'#cfe8d2',6,'center');
     if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,84,W,48);
-      const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y DUCK FIRE   LB STRIKE   BACK QUIT','HOLD RT TO PUSH OR PULL A CRATE']:
-        ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X DUCK FIRE   C STRIKE   ESC PAUSE / QUIT','HOLD E TO PUSH OR PULL A CRATE'];
+      const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y '+HR().sp+'   LB STRIKE   BACK QUIT','HOLD RT TO PUSH OR PULL A CRATE']:
+        ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X '+HR().sp+'   C STRIKE   ESC PAUSE / QUIT','HOLD E TO PUSH OR PULL A CRATE'];
       lines.forEach((s,i)=>txt(cx,s,W/2,94+i*9,'#cfe8d2',5,'center'))}
   }
   if(S.mode==='over'&&p.dead>1){
@@ -1244,6 +1275,7 @@ addEventListener('keydown',e=>{
     if(S.mode==='play')paused^=1;else if(S.mode==='title')quit();else S=fresh('title');return}
   if(paused){if(e.code==='Enter')paused=0;if(e.code==='KeyQ'){paused=0;S=fresh('title')}e.preventDefault();return}
   if(S.mode==='title'&&!e.repeat&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){e.preventDefault();pickLevel();return}
+  if(S.mode==='title'&&!e.repeat&&['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code)){e.preventDefault();pickHero();return}
   if(e.code==='KeyX'&&!e.repeat){duckKey=1;e.preventDefault()}
   const k=map[e.code];
   if(k){if(!e.repeat){if(k==='u')jb=.15;if(k==='f')ab=.15}keys[k]=1;e.preventDefault()}
@@ -1258,13 +1290,14 @@ let padOn=0,padPrev={};
 function pollPad(){
   const gp=[...(navigator.getGamepads?.()||[])].find(g=>g&&g.connected);if(!gp)return;
   const b=i=>!!gp.buttons[i]?.pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
-  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),c:b(4)||b(6),g:b(7)||b(11),start:b(9),back:b(8)};
+  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),c:b(4)||b(6),g:b(7)||b(11),start:b(9),back:b(8),hero:b(12)||b(13)||Math.abs(ay)>.75};
   const down=k=>now[k]&&!padPrev[k],up=k=>!now[k]&&padPrev[k];
   if(Object.keys(now).some(down))padOn=1;
   if(down('start')){if(S.mode==='play')paused^=1;else if(S.mode!=='over'||S.p.dead>=1)start()}
   else if(down('back')){if(paused){paused=0;S=fresh('title')}else if(S.mode==='title')quit();else if(S.mode==='over')S=fresh('title')}
   else if(!paused){
     if(S.mode==='title'&&(down('l')||down('r')))pickLevel();
+    else if(S.mode==='title'&&down('hero'))pickHero();
     else if(S.mode!=='play'&&(down('u')||down('f'))&&(S.mode!=='over'||S.p.dead>=1)){start();ab=0}
     else for(const k of['l','r','u','f','c','g']){if(down(k)){keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15}if(up(k))keys[k]=0}
     if(down('d'))duckKey=1;
@@ -1274,7 +1307,7 @@ function pollPad(){
 document.getElementById('bd').addEventListener('pointerdown',e=>{e.preventDefault();duckKey=1});
 [['bl','l'],['br','r'],['bu','u'],['bf','f'],['bt','c'],['bg','g']].forEach(([id,k])=>{
   const b=document.getElementById(id);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode==='title'&&(k==='l'||k==='r')){pickLevel();return}if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode==='title'&&(k==='l'||k==='r')){pickLevel();return}if(S.mode==='title'&&k==='u'){pickHero();return}if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
   const up=()=>{keys[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
   b.addEventListener('contextmenu',e=>e.preventDefault());
