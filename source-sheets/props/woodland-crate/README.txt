@@ -1,0 +1,4 @@
+Open Crate-demo.html in a browser. Arrows move, hold E to grip on either side, Space jumps, R resets. Touch controls support simultaneous grip and direction.
+Knight-crate.png has four columns of 192 x 160 cells. Loop the first row for pushing and the second for pulling at 8 fps. Place (176,148) twelve pixels inside the contacted edge at floor level. Mirror for the opposite side. Third row shows idle, reach, jump, landing. Centre anchor (96,148). The demo uses the original knight sheet for ordinary walking.
+objects/props/crate.png is 112 x 112. Use a solid movable rectangle, grip at mid-height and stand on its upper edge. Woodland-Atlas.png and its JSON extend the old atlas downward without changing earlier coordinates. Use the new atlas height of 1152.
+play.js demonstrates movement on a flat platform at 120 physics steps/sec. Its limits are for this demo, with no pits or other boxes. Replace bounds with your level collision queries in a full game.

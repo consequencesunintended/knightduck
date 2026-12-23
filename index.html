@@ -118,7 +118,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='12';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='13';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -343,12 +343,12 @@ function drawPlat(q){
   do{cx.drawImage(ART.lv,b[0],b[1],b[2],b[3],x,y,b[2]*q.k,b[3]*q.k);y+=b[3]*q.k-1}while(q.stack&&y<GY+4)}
 function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);
   for(const c of S.crates)out.push({x:c.x,w:CRW,y:GY-CRH,crate:c});return out}   // a crate's lid is a ledge too
-// ================= crates: your Mossy Crate kit =================
+// ================= crates: your Mossy Crate kit, with the overgrown crate from the Woodland Crate kit =================
 // 112x112 crate at the knight's scale. Hold GRAB beside one and move to push or pull it; stand on it to reach higher.
 // Knight-crate.png: 192x160 cells, row 0 pushing, row 1 pulling, 4 frames at 8 fps; the cell's point (176,148) sits
-// 4 px inside the crate's edge at floor level, mirrored for the other side. Crates stop at a valley's edge.
+// 12 px inside the crate's edge at floor level (CRATE_GRIP), mirrored for the other side. Crates stop at a valley's edge.
 const CRATE_SINK=5/7.5,CRW=112*HK,CRH=112*HK-CRATE_SINK,GRAB_R=15,PUSH_V=17,KCF=Array.from({length:12},(_,i)=>[(i%4)*192,(i/4|0)*160,192,160,112,148]);
-const gripX=(c,side)=>side>0?c.x+(4-64)*HK:c.x+CRW-(4-64)*HK;   // where the knight's body is while gripping that side
+const CRATE_GRIP=12,gripX=(c,side)=>side>0?c.x+(CRATE_GRIP-64)*HK:c.x+CRW-(CRATE_GRIP-64)*HK;   // where the knight's body is while gripping that side
 function crateBlocked(nx,c){
   for(let i=Math.floor(nx/W)-1;i<=Math.floor(nx/W)+1;i++)if(i>=0)for(const p of area(i).pits)if(nx+CRW>p.a-1&&nx<p.b+1)return p;
   return null}
@@ -374,7 +374,7 @@ function drawCrates(){
   for(const c of S.crates){const x=c.x-S.cam;if(x<-40||x>VW+40)continue;
     shadow(x+CRW/2,GY,CRW*.55,0,.8);cx.drawImage(ART.crate,x,GY+FOOT*.5+CRATE_SINK-112*HK,CRW,112*HK)}}
 function drawGrip(){const p=S.p,{c,side}=p.grab,i=p.gmv?(p.gt*8|0)%4:0,row=p.gmv&&p.gmv!==side?1:0;
-  cx.save();cx.translate((side>0?c.x+4*HK:c.x+CRW-4*HK)-S.cam,GY+FOOT);cx.scale(side*HK,HK);smooth(cx,HK);
+  cx.save();cx.translate((side>0?c.x+CRATE_GRIP*HK:c.x+CRW-CRATE_GRIP*HK)-S.cam,GY+FOOT);cx.scale(side*HK,HK);smooth(cx,HK);
   cx.drawImage(ART.kc,i*192,row*160,192,160,-176,-148,192,160);cx.restore()}
 // a waterfall: the lip and the splash stay put, the column between them streams downward
 // ================= waterfalls: the Woodland Spring kit (source-sheets/level/woodland-spring) =================
