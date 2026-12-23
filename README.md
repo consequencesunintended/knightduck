@@ -64,6 +64,7 @@ then open http://localhost:8000.
 | hold Space | hold X | wind up and spin; release when charged for a power slam |
 | X | Y or RB | duck fire, once the bar is full |
 | hold C, release | hold LB or LT, release | thunderstrike, earned every 10 kills: kills everything in its path, big enemies too |
+| ← → on the title screen | left / right | pick the level: Woodland Spring or Wispwood |
 | Enter | Start | start |
 | Esc | Start | pause |
 
@@ -117,6 +118,7 @@ assets/                    what the game loads
     kettleslug/            the Kettleslug: crawl and smoke, hurt and death, fuse and explosion; clips in kettleslug.json
   fonts/                   Press Start 2P, bundled so the game works offline
   level/                   backdrop, level atlas (tiles, props, trees), animated items, the heart bloom and the duck shrine
+    wispwood/              the second level, a moonlit wood: its backdrop and scenery sheet
 source-sheets/             the original art, kept untouched, for re-cutting
   knight/  enemies/grimcap/  enemies/milltoad/  level/  reference/
 docs/ENEMY-GUIDE.md        how to draw and add a new enemy

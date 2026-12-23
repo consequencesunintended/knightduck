@@ -95,7 +95,8 @@ const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/k
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
   'toad.png':'assets/enemies/milltoad/milltoad.webp',
   'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
-  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png','shrine.webp':'assets/level/duck-shrine.webp'};
+  'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png','shrine.webp':'assets/level/duck-shrine.webp',
+  'wfar.jpg':'assets/level/wispwood/backdrop.jpg','wlevel.webp':'assets/level/wispwood/scenery.webp'};
 
 // ---------- extra enemy types ----------
 // Any enemy drawn in the standard sheet layout (docs/ENEMY-GUIDE.md) plays here from one line:
@@ -111,7 +112,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='8';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='9';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -141,12 +142,17 @@ function prepArt(){
   ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
   for(const F of [KTF,KBF])for(const b of F)for(let j=0;j<6;j++)b[j]*=KTB;   // the character sheet's frame boxes
   for(const [,fr] of ROWS)for(const x of fr)if(x.a==='kt'||x.a==='kt2'||x.a==='kb')x.k/=KTB;
-  for(const n in FALL_PX)fallFrames(n);   // paint the waterfalls' frames now rather than on first sight
+  LVL0=LVL;for(const l of [0,1]){LVL=l;for(const n in FALL_PX)fallFrames(n)}LVL=LVL0;   // paint the waterfalls' frames now rather than on first sight
   delete IMG['kettle.webp'];delete IMG['kettle2.webp'];delete IMG['kboom.webp'];   // let the unfiltered copies go
   ART.m2=IMG['shroom2.png'];ART.m2W=whiteOf(ART.m2);ART.s2=tint(ART.m2,'hue-rotate(200deg) saturate(1.15)');
-  ART.far=mirrorPair(IMG['far.jpg']);ART.lv=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
-  ART.ground=mirrorPair(piece('ground'));ART.water=mirrorPair(piece('water'));ART.rock=mirrorPair(piece('rockfill'));
-  {const g0=ART.ground,c=mk(g0.width,LTOP.ground+1),gg=c.getContext('2d');gg.drawImage(g0,0,0);ART.tufts=c} // just the grass tufts along the top of the ledge
+  ART.far0=mirrorPair(IMG['far.jpg']);ART.lv0=IMG['level.png'];ART.an=IMG['anim.png'];ART.bloom=IMG['bloom.png'];ART.shrine=IMG['shrine.webp'];
+  ART.ground0=mirrorPair(piece('ground'));ART.water0=mirrorPair(piece('water'));ART.rock0=mirrorPair(piece('rockfill'));
+  {const g0=ART.ground0,c=mk(g0.width,LTOP_WOOD.ground+1),gg=c.getContext('2d');gg.drawImage(g0,0,0);ART.tufts0=c} // just the grass tufts along the top of the ledge
+  // Wispwood: its own backdrop, ledge and pieces; the pool and rock are the woodland's, dimmed to moonlight
+  ART.wfar0=mirrorPair(IMG['wfar.jpg']);ART.wlv0=IMG['wlevel.webp'];
+  ART.wground0=mirrorPair(piece('ground',IMG['wlevel.webp'],LV_WISP));ART.wwater0=tint(ART.water0,WISP_TINT);ART.wrock0=tint(ART.rock0,WISP_TINT);
+  {const g0=ART.wground0,c=mk(g0.width,LTOP_WISP.ground+1-18),gg=c.getContext('2d');gg.drawImage(g0,0,-18);ART.wtufts0=c}   // the blades just above the ledge's surface
+  setLevel(LVL);
 }
 // smoothing for a sprite drawn k world units per sheet pixel: when it is enlarged on screen the cheap filter
 // looks the same as the best one and draws over twice as fast; when shrunk, the better one avoids shimmer
@@ -155,10 +161,10 @@ function spr(g,atlas,F,i,x,y,flip,k){const f=F[i];g.save();g.translate(x,y);g.sc
   g.drawImage(atlas,f[0],f[1],f[2],f[3],-f[4],-f[5],f[2],f[3]);g.restore()}
 
 // ================= level pieces: cut from your tile, prop and item sheets =================
-const LV={"oak":[0,0,239,240],"shtree":[241,0,206,240],"willow":[449,0,238,240],"apple":[689,0,220,240],"arch":[0,242,228,238],"forge":[230,242,234,238],"baseA":[466,242,229,130],"trunkA":[697,242,46,129],"trunkB":[745,242,52,129],"baseB":[799,242,212,128],"fallL":[0,482,150,126],"rockfill":[152,482,740,125],"fallM":[894,482,87,124],"fallS":[0,610,52,122],"crownWillow":[54,610,174,120],"crownShroom":[230,610,170,117],"crownApple":[402,610,194,113],"crownOak":[598,610,188,112],"ground":[0,734,706,111],"lamp":[708,734,82,102],"ruin":[792,734,98,96],"vines":[892,734,95,90],"rockA":[0,847,132,88],"bushhang":[134,847,114,88],"water":[250,847,373,84],"bigshroom":[625,847,106,84],"berry":[733,847,106,84],"fern2":[841,847,114,84],"moss":[0,937,105,83],"sign":[107,937,86,82],"shbranch":[195,937,104,82],"tallgrass":[301,937,89,80],"fern":[392,937,110,80],"bush2":[504,937,118,80],"boulder":[624,937,106,79],"branch":[732,937,114,78],"buttercup":[848,937,82,76],"toads":[0,1022,108,76],"bush":[110,1022,110,76],"daisy":[222,1022,74,74],"bluebell":[298,1022,86,74],"rockB":[386,1022,202,73],"stone":[590,1022,184,69],"chant":[776,1022,94,69],"stump":[872,1022,111,69],"log":[0,1100,181,68],"rocks":[183,1100,100,59],"grass":[285,1100,96,49]}; // [x, y, w, h] in level.png
-const LTOP={"rockA":6,"rockB":6,"log":5,"stone":4,"ground":8,"baseA":[101,135],"baseB":[90,124],"crownOak":[83,107,110],"crownWillow":[82,102,115],"crownApple":[86,108,111],"crownShroom":[72,96,115],"trunkA":[4,40],"trunkB":[3,47]}; // platforms: rows from top to the surface; tree parts: the trunk's left and right edge where they join (and, for crowns, which row)
-const PS=.27,TS=.25,FS=.21,IS=.22; // world units per atlas pixel: big props, ground and platforms, waterfalls, small items
-const GTOP=GY-LTOP.ground*.25; // top of the mossy ground strip: its solid moss line sits exactly on GY, the tufts poke up around the feet
+let LV;const LV_WOOD={"oak":[0,0,239,240],"shtree":[241,0,206,240],"willow":[449,0,238,240],"apple":[689,0,220,240],"arch":[0,242,228,238],"forge":[230,242,234,238],"baseA":[466,242,229,130],"trunkA":[697,242,46,129],"trunkB":[745,242,52,129],"baseB":[799,242,212,128],"fallL":[0,482,150,126],"rockfill":[152,482,740,125],"fallM":[894,482,87,124],"fallS":[0,610,52,122],"crownWillow":[54,610,174,120],"crownShroom":[230,610,170,117],"crownApple":[402,610,194,113],"crownOak":[598,610,188,112],"ground":[0,734,706,111],"lamp":[708,734,82,102],"ruin":[792,734,98,96],"vines":[892,734,95,90],"rockA":[0,847,132,88],"bushhang":[134,847,114,88],"water":[250,847,373,84],"bigshroom":[625,847,106,84],"berry":[733,847,106,84],"fern2":[841,847,114,84],"moss":[0,937,105,83],"sign":[107,937,86,82],"shbranch":[195,937,104,82],"tallgrass":[301,937,89,80],"fern":[392,937,110,80],"bush2":[504,937,118,80],"boulder":[624,937,106,79],"branch":[732,937,114,78],"buttercup":[848,937,82,76],"toads":[0,1022,108,76],"bush":[110,1022,110,76],"daisy":[222,1022,74,74],"bluebell":[298,1022,86,74],"rockB":[386,1022,202,73],"stone":[590,1022,184,69],"chant":[776,1022,94,69],"stump":[872,1022,111,69],"log":[0,1100,181,68],"rocks":[183,1100,100,59],"grass":[285,1100,96,49]}; // [x, y, w, h] in level.png
+let LTOP;const LTOP_WOOD={"rockA":6,"rockB":6,"log":5,"stone":4,"ground":8,"baseA":[101,135],"baseB":[90,124],"crownOak":[83,107,110],"crownWillow":[82,102,115],"crownApple":[86,108,111],"crownShroom":[72,96,115],"trunkA":[4,40],"trunkB":[3,47]}; // platforms: rows from top to the surface; tree parts: the trunk's left and right edge where they join (and, for crowns, which row)
+let PS=.27,TS=.25,IS=.22,FK=.16,HGK=.3,TUFT0=0;const FS=.21; // world units per atlas pixel: big props, ground and platforms, waterfalls, small items
+let GTOP=GY-8*.25; // top of the mossy ground strip: its solid moss line sits exactly on GY, the tufts poke up around the feet
 const WTOP=121;             // surface of the water below the ledge
 // animated items: 12-frame strips from your animation sheet, [y, frame width, frame height] in anim.png
 const AN={"grass":[0,29,19],"tallgrass":[21,28,27],"fern":[50,41,33],"daisy":[85,22,24],"bluebell":[111,27,26],"toads":[139,31,30],"bigshroom":[171,33,35],"chant":[208,26,28],"vines":[238,58,59],"lamp":[299,73,71],"fire":[372,34,38],"glow":[412,72,62]};
@@ -174,19 +180,20 @@ function item(q,y,k,hang){
   anim(q.n,x+b[2]*k/2,y,kk,S.clock*(AFPS[q.n]||6)+ph,q.flip,hang);
 }
 // lights and fire on props that have them: [x, y] in the prop's atlas pixels
-const LIGHTS={arch:[[193,121,'glow']],forge:[[215,165,'glow'],[127,141,'glow'],[57,209,'fire']]};
-function propLights(q){const L=LIGHTS[q.n];if(!L)return;const b=LV[q.n],top=GY+3-b[3]*PS;
-  for(const [px,py,n] of L){const x=q.x-S.cam+px*PS,y=top+py*PS;
+let LIGHTS;const LIGHTS_WOOD={arch:[[193,121,'glow']],forge:[[215,165,'glow'],[127,141,'glow'],[57,209,'fire']]};
+function propLights(q,k=PS,base=GY+3){const L=LIGHTS[q.n];if(!L)return;const b=LV[q.n],flip=q.flip?-1:1,top=base-b[3]*k;
+  for(const [px,py,n] of L){const x=q.x-S.cam+(q.flip?b[2]-px:px)*k,y=top+py*k;
     if(n==='fire')anim('fire',x,y,.2,S.clock*12+px,0);
     else{cx.save();cx.globalAlpha=.85;anim('glow',x,y+AN.glow[2]*.17,.34,S.clock*7+px*.1,0);cx.restore()}}}
-function piece(n){const b=LV[n],c=mk(b[2],b[3]);c.getContext('2d').drawImage(IMG['level.png'],b[0],b[1],b[2],b[3],0,0,b[2],b[3]);return c}
+function piece(n,img=IMG['level.png'],box=LV_WOOD){const b=box[n],c=mk(b[2],b[3]);c.getContext('2d').drawImage(img,b[0],b[1],b[2],b[3],0,0,b[2],b[3]);return c}
 // draw a piece with its bottom-left corner at (x, y); hang=true puts its top edge at y instead
 function blit(n,x,y,k,flip,hang){const b=LV[n],w=b[2]*k,h=b[3]*k;cx.save();cx.translate(Math.round(x*4)/4+(flip?w:0),hang?y:y-h);if(flip)cx.scale(-1,1);
   cx.drawImage(ART.lv,b[0],b[1],b[2],b[3],0,0,w,h);cx.restore()}
-const BIG=['oak','shtree','willow','apple','arch'],
-  SMALL=['grass','tallgrass','fern','daisy','bluebell','buttercup','toads','bigshroom','chant','berry','bush','fern2','rocks','boulder','stump','ruin'],
-  FRONT=['grass','tallgrass','fern','daisy','bluebell','buttercup','fern2'],
-  HANG=['moss','vines','bushhang','branch','shbranch'];
+let BIG,SMALL,FRONT,HANG;
+const BIG_WOOD=['oak','shtree','willow','apple','arch'],
+  SMALL_WOOD=['grass','tallgrass','fern','daisy','bluebell','buttercup','toads','bigshroom','chant','berry','bush','fern2','rocks','boulder','stump','ruin'],
+  FRONT_WOOD=['grass','tallgrass','fern','daisy','bluebell','buttercup','fern2'],
+  HANG_WOOD=['moss','vines','bushhang','branch','shbranch'];
 
 // draw piece n so its source point (sx, sy) lands on (ax, ay); flip mirrors it around that point; rows limits the height drawn
 function part(n,ax,ay,sx,sy,k,flip,rows){const b=LV[n],h=rows||b[3];cx.save();cx.translate(ax,ay);if(flip)cx.scale(-1,1);
@@ -209,6 +216,7 @@ const AREAS=new Map();
 function area(i){
   if(AREAS.has(i))return AREAS.get(i);
   const r=rng(i*131+17),X=i*W,pick=a=>a[Math.floor(r()*a.length)],big=[],small=[],front=[],hang=[],plats=[],falls=[];
+  if(LVL===1)return wispArea(i,r,X,pick);
   if(i===0){big.push({n:'arch',x:X+12},{n:'shtree',x:X+178})}
   else{
     const n=2+(r()<.45?1:0),slot=W/n,pool=i%3===2?[...BIG,'forge']:BIG;let prev='';
@@ -229,6 +237,48 @@ function area(i){
   const solid=i>0&&r()<.35; // some areas have solid rock under the ledge instead of the pool
   const nf=i===0?1:solid?0:Math.floor(r()*3);
   for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+118:X+16+k*120+r()*80});
+  const a={big,small,front,hang,plats,falls,solid};AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
+}
+// ================= Wispwood: the second level (source-sheets/level/wispwood) =================
+// A darker, moonlit wood cut from your Wispwood scenery sheet: [x, y, w, h] in scenery.webp
+const LV_WISP={willowG:[10,3,349,327],oakG:[348,3,389,326],thornT:[748,11,328,320],garch:[5,333,380,320],cottage:[395,334,360,320],stumpH:[767,432,315,222],
+  ground:[34,679,480,156],bridge:[549,677,361,159],platM:[7,869,336,101],platS:[350,873,397,110],platB:[756,866,174,130],platC:[938,865,140,127],
+  wlamp:[9,983,132,172],glowbell:[933,1015,144,134],blueshroom:[162,1022,173,129],berrybush:[445,1034,191,118],whitefl:[761,1036,160,111],thornsmall:[645,1053,102,91],blueshroom2:[351,1063,80,86],
+  tomb:[5,1165,177,131],pillar:[326,1170,91,121],fernA:[702,1174,123,115],tombB:[189,1181,131,112],fernB:[829,1183,144,105],pfern:[975,1193,105,96],blocks:[426,1195,138,92],boulderW:[572,1197,124,92],
+  leaves:[514,1306,188,124],roots:[7,1307,242,117],moss1:[837,1308,112,111],moss2:[956,1308,114,100],mlog:[257,1309,254,115],moss3:[710,1309,121,126]};
+const LTOP_WISP={ground:27,platM:13,platS:8,platB:9,platC:9};   // rows from the piece's top down to the surface you stand on
+// warm light in windows and lanterns, the moon in the arch, the hollows: [x, y] in the piece's pixels
+const LIGHTS_WISP={wlamp:[[104,67,'glow']],cottage:[[211,153,'glow'],[127,211,'glow'],[338,231,'glow'],[257,76,'glow']],garch:[[203,157,'glow']],oakG:[[244,212,'glow']],stumpH:[[186,143,'glow']]};
+const LEVELS=[
+  {name:'WOODLAND SPRING',LV:()=>LV_WOOD,LTOP:()=>LTOP_WOOD,LIGHTS:()=>LIGHTS_WOOD,PS:.27,TS:.25,IS:.22,FK:.16,HGK:.3,TUFT0:0,flies:[255,236,120],
+    BIG:()=>BIG_WOOD,SMALL:()=>SMALL_WOOD,FRONT:()=>FRONT_WOOD,HANG:()=>HANG_WOOD},
+  {name:'WISPWOOD',LV:()=>LV_WISP,LTOP:()=>LTOP_WISP,LIGHTS:()=>LIGHTS_WISP,PS:.22,TS:.21,IS:.16,FK:.12,HGK:.24,TUFT0:18,flies:[140,255,220],
+    BIG:()=>['willowG','oakG','thornT','stumpH'],BUILD:['garch','cottage'],
+    SMALL:()=>['glowbell','blueshroom','berrybush','whitefl','thornsmall','blueshroom2','tomb','pillar','fernA','tombB','fernB','pfern','blocks','boulderW','roots','mlog'],
+    FRONT:()=>['fernA','pfern','whitefl','glowbell','thornsmall'],HANG:()=>['moss1','moss2','moss3','leaves']}];
+const WISP_TINT='hue-rotate(28deg) saturate(.85) brightness(.62)';   // the pool, rock and waterfalls, dimmed to moonlight
+let LVL=0,LVL0=0;try{LVL=+localStorage.getItem('laststand-level')===1?1:0}catch(e){}
+function setLevel(n){
+  LVL=n;const L=LEVELS[n];try{localStorage.setItem('laststand-level',n)}catch(e){}
+  LV=L.LV();LTOP=L.LTOP();LIGHTS=L.LIGHTS();BIG=L.BIG();SMALL=L.SMALL();FRONT=L.FRONT();HANG=L.HANG();
+  ({PS,TS,IS,FK,HGK,TUFT0}=L);GTOP=GY-LTOP.ground*TS;
+  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
+  AREAS.clear();
+}
+function wispArea(i,r,X,pick){
+  const big=[],small=[],front=[],hang=[],plats=[],falls=[];
+  if(i===0)big.push({n:'garch',x:X+8},{n:'oakG',x:X+168});
+  else{const n=2+(r()<.4?1:0),slot=W/n,house=r()<.45?Math.floor(r()*n):-1;let prev='';   // at most one building per area
+    for(let k=0;k<n;k++){let p=k===house?pick(LEVELS[1].BUILD):pick(BIG);if(p===prev)p=pick(BIG);prev=p;const w=LV[p][2]*PS;
+      big.push({n:p,x:X+k*slot+r()*Math.max(0,slot-w*.75)-w*.12,flip:p!=='garch'&&p!=='cottage'&&r()<.5})}}
+  if(r()<.55)small.push({n:'wlamp',x:X+30+r()*(W-60),flip:r()<.5});
+  for(let k=0;k<7;k++)small.push({n:pick(SMALL),x:X+r()*(W-14),flip:r()<.5});
+  small.sort((a,b)=>LV[b.n][3]-LV[a.n][3]);
+  for(let k=0;k<3;k++)front.push({n:pick(FRONT),x:X+r()*(W-14),flip:r()<.5});
+  for(let k=0;k<3;k++)hang.push({n:pick(HANG),x:X+k*W/3+r()*W/3-14,y:-4-r()*5,flip:r()<.5});
+  if(i>0&&r()<.8){const t=pick(['platM','platS','platB','platC']),w=LV[t][2]*TS;plats.push({n:t,x:X+36+r()*(W-72-w),w,y:GY-29})}
+  const solid=i>0&&r()<.3,nf=i===0?1:solid?0:Math.floor(r()*3);
+  for(let k=0;k<nf;k++)falls.push({n:pick(['fallS','fallM','fallL']),x:i===0?X+128:X+16+k*120+r()*80});
   const a={big,small,front,hang,plats,falls,solid};AREAS.set(i,a);if(AREAS.size>8)AREAS.delete(AREAS.keys().next().value);return a;
 }
 function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);return out}
@@ -278,14 +328,14 @@ function drawSpring(d,x,y,w,h,frame,seed=1){
 }
 // Each waterfall size is painted once, all 24 frames, at the scenery's own pixel density (1/FS px per world unit),
 // so the water is as fine as the ledge it pours from. It falls from just under the moss into the pool.
-const FALL_TOP=GY+5,FALL_BOT=WTOP+7,FALL_PX={fallS:46,fallM:80,fallL:136},FALL_SEED={fallS:3,fallM:1,fallL:2},FALL_CACHE={};
+const FALL_TOP=GY+5,FALL_BOX={fallS:52,fallM:87,fallL:150},FALL_BOT=WTOP+7,FALL_PX={fallS:46,fallM:80,fallL:136},FALL_SEED={fallS:3,fallM:1,fallL:2},FALL_CACHE={};
 function fallFrames(n){
-  if(FALL_CACHE[n])return FALL_CACHE[n];
+  const key=n+LVL;if(FALL_CACHE[key])return FALL_CACHE[key];
   const w=FALL_PX[n],drop=Math.round((FALL_BOT-FALL_TOP)/FS),fr=[];
-  for(let i=0;i<24;i++){const c=mk(w+48,drop+32);drawSpring(c.getContext('2d'),24+w/2,16,w,drop,i,FALL_SEED[n]);fr.push(c)}
-  return FALL_CACHE[n]=fr}
+  for(let i=0;i<24;i++){let c=mk(w+48,drop+32);drawSpring(c.getContext('2d'),24+w/2,16,w,drop,i,FALL_SEED[n]);if(LVL)c=tint(c,WISP_TINT);fr.push(c)}
+  return FALL_CACHE[key]=fr}
 function waterfall(f,x){
-  const fr=fallFrames(f.n),c=fr[(S.clock*20|0)%24],mid=x+LV[f.n][2]*FS/2;   // centred where the old sprite was
+  const fr=fallFrames(f.n),c=fr[(S.clock*20|0)%24],mid=x+FALL_BOX[f.n]*FS/2;   // centred where the old sprite was
   cx.drawImage(c,mid-c.width/2*FS,FALL_TOP-16*FS,c.width*FS,c.height*FS);
 }
 // ================= state =================
@@ -306,6 +356,7 @@ function burst(x,y,n,cols,sp,up){for(let i=0;i<n;i++)S.parts.push({x,y,vx:(Math.
 function pop(x,y,s,c){S.pops.push({x,y,s,c,t:0})}
 function start(){S=fresh('play');paused=0;snd(440,.15,'square',.05,880)}
 let paused=0;
+function pickLevel(){setLevel(LVL^1);snd(520,.08,'square',.04,780)}
 const quit=()=>window.desktop?.quit?.();
 
 // ---------- the knight ----------
@@ -846,12 +897,13 @@ function drawWorld(){
   // your painted backdrop: sky, swirls, towers and misty forest (slow)
   tiled(ART.far,.2,Y0,ART.far.width*VH/ART.far.height,VH);   // stretched to fill the zoomed-out view
   // fireflies
+  const [fr,fg,fb]=LEVELS[LVL].flies;
   for(const f of FLIES){const x=((f.x-S.cam*.6)%400+400)%400-72,y=f.y+Math.sin(S.clock*1.3+f.ph)*3,a=.55+.45*Math.sin(S.clock*3+f.ph);
-    cx.fillStyle=`rgba(255,236,120,${.25*a})`;cx.fillRect(x-1,y-1,2.5,2.5);cx.fillStyle=`rgba(255,250,190,${a})`;cx.fillRect(x,y,.75,.75)}
+    cx.fillStyle=`rgba(${fr},${fg},${fb},${.25*a})`;cx.fillRect(x-1,y-1,2.5,2.5);cx.fillStyle=`rgba(${fr+(255-fr)/2|0},${fg+(255-fg)/2|0},${fb+(255-fb)/2|0},${a})`;cx.fillRect(x,y,.75,.75)}
   // this area's trees, ruins and plants, then the mossy ledge, the pool and the waterfalls
   const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
   for(const a of as)for(const q of a.big)q.kit?kitTree(q.kit,q.x-S.cam):(blit(q.n,q.x-S.cam,GY+3,PS,q.flip),propLights(q));
-  for(const a of as)for(const q of a.small)item(q,GY+2,IS);
+  for(const a of as)for(const q of a.small){item(q,GY+2,IS);if(LVL)propLights(q,IS,GY+2)}
   tiled(ART.water,1,WTOP,ART.water.width*.3,ART.water.height*.3);
   for(let i=Math.max(0,a0-1);i<=a0+2;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
     cx.save();cx.beginPath();cx.rect(x0,Y0,W,VH);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
@@ -861,8 +913,8 @@ function drawWorld(){
 }
 function drawFront(){
   const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
-  for(const a of as)for(const q of a.front)item(q,GY+6,.16);
-  for(const a of as)for(const q of a.hang)item(q,q.y+Y0,.3,1);   // vines hang from the top of the screen
+  for(const a of as)for(const q of a.front)item(q,GY+6,FK);
+  for(const a of as)for(const q of a.hang)item(q,q.y+Y0,HGK,1);   // vines hang from the top of the screen
 }
 const FOOT=1.95; // feet rest in the grass tufts; a strip of tufts is drawn again in front of them
 // soft oval shadow: rx is its half-width on the ground, up how high the body is above it (shrinks and fades as you rise)
@@ -937,7 +989,7 @@ function draw(){
   drawKnight();drawWind();
   list.filter(z=>z.st!=='ko').forEach(drawZ);
   drawDuckFire();drawThunder();
-  tiled(ART.tufts,1,GTOP+FOOT-.4,ART.tufts.width*TS,ART.tufts.height*TS); // a row of grass blades in front of the feet
+  tiled(ART.tufts,1,GTOP+FOOT-.4+TUFT0*TS,ART.tufts.width*TS,ART.tufts.height*TS); // a row of grass blades in front of the feet
   drawFront();
   cx.imageSmoothingEnabled=false;
   for(const q of S.parts){cx.fillStyle=q.c;cx.fillRect(Math.round((q.x-S.cam)*2)/2,Math.round(q.y*2)/2,1,1)}
@@ -968,19 +1020,21 @@ function draw(){
   if(S.mode==='play')txt(cx,'AREA '+(S.sec+1),W/2,6,'#eaf5e4',6,'center');
   const blinkOn=(Date.now()/450|0)%2;
   if(S.mode==='title'){
-    cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,22,W,52);
-    txt(cx,'LAST STAND',W/2,30,'#ffd23f',16,'center');
-    txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,50,'#eaf5e4',6,'center');
-    txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,62,'#cfe8d2',6,'center');
-    if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,74,W,40);
+    cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,20,W,64);
+    txt(cx,'LAST STAND',W/2,26,'#ffd23f',16,'center');
+    txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,45,'#eaf5e4',6,'center');
+    txt(cx,'<  '+LEVELS[LVL].name+'  >',W/2,57,LVL?'#b9a8ff':'#9fe07a',7,'center');   // left / right picks the level
+    txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,71,'#cfe8d2',6,'center');
+    if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,84,W,40);
       const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y DUCK FIRE   LB STRIKE   BACK QUIT']:
         ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X DUCK FIRE   C STRIKE   ESC PAUSE / QUIT'];
-      lines.forEach((s,i)=>txt(cx,s,W/2,85+i*9,'#cfe8d2',5,'center'))}
+      lines.forEach((s,i)=>txt(cx,s,W/2,94+i*9,'#cfe8d2',5,'center'))}
   }
   if(S.mode==='over'&&p.dead>1){
     cx.fillStyle='rgba(30,8,8,.6)';cx.fillRect(0,22,W,58);
     txt(cx,'GAME OVER',W/2,30,'#e8343f',16,'center');
-    txt(cx,'SCORE '+S.score+'  AREA '+(S.sec+1),W/2,52,'#ffd23f',8,'center');
+    txt(cx,'SCORE '+S.score+'  AREA '+(S.sec+1),W/2,50,'#ffd23f',8,'center');
+    txt(cx,LEVELS[LVL].name,W/2,60,LVL?'#b9a8ff':'#9fe07a',5,'center');
     txt(cx,blinkOn?(DESKTOP?'ENTER OR START TO RETRY':'ENTER OR TAP TO RETRY'):'',W/2,66,'#eaf5e4',6,'center');
   }
   if(paused&&S.mode==='play'){
@@ -1027,6 +1081,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){e.preventDefault();
     if(S.mode==='play')paused^=1;else if(S.mode==='title')quit();else S=fresh('title');return}
   if(paused){if(e.code==='Enter')paused=0;if(e.code==='KeyQ'){paused=0;S=fresh('title')}e.preventDefault();return}
+  if(S.mode==='title'&&!e.repeat&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){e.preventDefault();pickLevel();return}
   if(e.code==='KeyX'&&!e.repeat){duckKey=1;e.preventDefault()}
   const k=map[e.code];
   if(k){if(!e.repeat){if(k==='u')jb=.15;if(k==='f')ab=.15}keys[k]=1;e.preventDefault()}
@@ -1047,7 +1102,8 @@ function pollPad(){
   if(down('start')){if(S.mode==='play')paused^=1;else if(S.mode!=='over'||S.p.dead>=1)start()}
   else if(down('back')){if(paused){paused=0;S=fresh('title')}else if(S.mode==='title')quit();else if(S.mode==='over')S=fresh('title')}
   else if(!paused){
-    if(S.mode!=='play'&&(down('u')||down('f'))&&(S.mode!=='over'||S.p.dead>=1)){start();ab=0}
+    if(S.mode==='title'&&(down('l')||down('r')))pickLevel();
+    else if(S.mode!=='play'&&(down('u')||down('f'))&&(S.mode!=='over'||S.p.dead>=1)){start();ab=0}
     else for(const k of['l','r','u','f','c']){if(down(k)){keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15}if(up(k))keys[k]=0}
     if(down('d'))duckKey=1;
   }
@@ -1056,7 +1112,7 @@ function pollPad(){
 document.getElementById('bd').addEventListener('pointerdown',e=>{e.preventDefault();duckKey=1});
 [['bl','l'],['br','r'],['bu','u'],['bf','f'],['bt','c']].forEach(([id,k])=>{
   const b=document.getElementById(id);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode==='title'&&(k==='l'||k==='r')){pickLevel();return}if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
   const up=()=>{keys[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
   b.addEventListener('contextmenu',e=>e.preventDefault());
