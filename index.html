@@ -96,7 +96,8 @@ const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/k
   'toad.png':'assets/enemies/milltoad/milltoad.webp',
   'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
   'far.jpg':'assets/level/backdrop.jpg','level.png':'assets/level/level.png','anim.png':'assets/level/level-anim.png','bloom.png':'assets/level/heart-bloom.png','shrine.webp':'assets/level/duck-shrine.webp',
-  'wfar.jpg':'assets/level/wispwood/backdrop.jpg','wlevel.webp':'assets/level/wispwood/scenery.webp'};
+  'wfar.jpg':'assets/level/wispwood/backdrop.jpg','wlevel.webp':'assets/level/wispwood/scenery.webp',
+  'pitL0':'assets/level/pits/woodland-left.webp','pitR0':'assets/level/pits/woodland-right.webp','pitL1':'assets/level/pits/wispwood-left.webp','pitR1':'assets/level/pits/wispwood-right.webp'};
 
 // ---------- extra enemy types ----------
 // Any enemy drawn in the standard sheet layout (docs/ENEMY-GUIDE.md) plays here from one line:
@@ -112,7 +113,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='9';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='10';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -152,14 +153,8 @@ function prepArt(){
   ART.wfar0=mirrorPair(IMG['wfar.jpg']);ART.wlv0=IMG['wlevel.webp'];
   ART.wground0=mirrorPair(piece('ground',IMG['wlevel.webp'],LV_WISP));ART.wwater0=tint(ART.water0,WISP_TINT);ART.wrock0=tint(ART.rock0,WISP_TINT);
   {const g0=ART.wground0,c=mk(g0.width,LTOP_WISP.ground+1-18),gg=c.getContext('2d');gg.drawImage(g0,0,-18);ART.wtufts0=c}   // the blades just above the ledge's surface
-  // the ends of the ledge at a valley: Wispwood's sheet has a rounded one; the woodland's is cut from its ground,
-  // rounded off and shaded toward the drop
-  ART.wcap0=piece('gEnd',IMG['wlevel.webp'],{gEnd:[514,679,30,156]});
-  {const src=piece('ground'),h=src.height,w=36,c=mk(w,h),g2=c.getContext('2d'),top=LTOP_WOOD.ground;g2.drawImage(src,-200,0);
-    g2.globalCompositeOperation='destination-in';g2.beginPath();g2.moveTo(0,0);g2.lineTo(w,0);g2.lineTo(w,top+4);
-    for(let y=top+4;y<=h;y+=2)g2.lineTo(w-Math.pow((y-top-4)/(h-top-4),1.4)*22-Math.sin(y*.7)*1.5,y);g2.lineTo(0,h);g2.closePath();g2.fill();
-    g2.globalCompositeOperation='source-atop';const sh=g2.createLinearGradient(w-26,0,w,0);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(4,14,10,.6)');
-    g2.fillStyle=sh;g2.fillRect(0,top+3,w,h);ART.cap0=c}
+  // the valley banks, each faded on its outer side into the ledge
+  for(const l of [0,1]){ART['bankL'+l]=bankFade(IMG['pitL'+l],1);ART['bankR'+l]=bankFade(IMG['pitR'+l],0);delete IMG['pitL'+l];delete IMG['pitR'+l]}
   setLevel(LVL);
 }
 // smoothing for a sprite drawn k world units per sheet pixel: when it is enlarged on screen the cheap filter
@@ -268,7 +263,7 @@ function setLevel(n){
   LVL=n;const L=LEVELS[n];try{localStorage.setItem('laststand-level',n)}catch(e){}
   LV=L.LV();LTOP=L.LTOP();LIGHTS=L.LIGHTS();BIG=L.BIG();SMALL=L.SMALL();FRONT=L.FRONT();HANG=L.HANG();
   ({PS,TS,IS,FK,HGK,TUFT0}=L);GTOP=GY-LTOP.ground*TS;
-  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.cap=ART[k+'cap0'];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
+  const k=n?'w':'';ART.lv=ART[k+'lv0'];ART.bankL=ART['bankL'+n];ART.bankR=ART['bankR'+n];ART.far=ART[k+'far0'];ART.ground=ART[k+'ground0'];ART.tufts=ART[k+'tufts0'];ART.water=ART[k+'water0'];ART.rock=ART[k+'rock0'];
   AREAS.clear();
 }
 function wispArea(i,r,X,pick){
@@ -323,7 +318,7 @@ function course(a,i,X){
   const clear=(x0,x1)=>!pits.some(p=>x1>p.a-4&&x0<p.b+4);
   a.big=a.big.filter(q=>q.kit?clear(q.x-12,q.x+12):clear(q.x+LV[q.n][2]*PS*.2,q.x+LV[q.n][2]*PS*.8));
   for(const k of ['small','front'])a[k]=a[k].filter(q=>clear(q.x,q.x+LV[q.n][2]*(k==='small'?IS:FK)));
-  a.falls=a.falls.filter(f=>clear(f.x-10,f.x+FALL_BOX[f.n]*FS+10));
+  a.falls=a.falls.filter(f=>clear(f.x-BANK_IN.R-8,f.x+FALL_BOX[f.n]*FS+BANK_IN.L+8));   // nor over the banks
   return a}
 // the valley under x, if any (shrunk by m on each side)
 function pitAt(x,m=0){const a=area(Math.max(0,Math.floor(x/W)));for(const p of a.pits)if(x>p.a+m&&x<p.b-m)return p;return null}
@@ -967,7 +962,7 @@ function drawWorld(){
   for(const a of as)for(const q of a.small){item(q,GY+2,IS);if(LVL)propLights(q,IS,GY+2)}
   for(const a of as)for(const q of a.plats)if(q.post)drawPlat(q);   // posts stand in the ground, so the ledge's grass covers their feet
   const pits=[];for(const a of as)pits.push(...a.pits);
-  cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.b+capW()-S.cam,Y0,p.a-p.b-2*capW(),VH+10);cx.clip('evenodd')}
+  cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.b+BANK_IN.R-S.cam,Y0,p.a-p.b-BANK_IN.L-BANK_IN.R,VH+10);cx.clip('evenodd')}
   tiled(ART.water,1,WTOP,ART.water.width*.3,ART.water.height*.3);
   for(let i=Math.max(0,a0-1);i<=a0+2;i++)if(area(i).solid){const x0=i*W-S.cam,rw=ART.rock.width*TS,rh=ART.rock.height*TS;
     cx.save();cx.beginPath();cx.rect(x0,Y0,W,VH);cx.clip();for(let x=x0;x<x0+W;x+=rw)cx.drawImage(ART.rock,x,GTOP+14,rw+.3,Math.max(rh,H-GTOP-14));cx.restore()}
@@ -977,25 +972,21 @@ function drawWorld(){
   for(const a of as)for(const f of a.falls)waterfall(f,f.x-S.cam);
   for(const a of as)for(const q of a.plats)if(!q.post)drawPlat(q);
 }
-// a valley: darkness falling away between two rounded ends of the ledge
-const capW=()=>ART.cap.width*TS;   // how far each end piece reaches back over the ledge
+// a valley, from your Bottomless Pits kit: a takeoff bank and a landing bank, 536x576 each, the ground's surface on row 64;
+// the left bank's cliff edge is column 512, the right bank's column 24. Between them the backdrop shows, falling into darkness.
+// Each bank's outer side fades into the ledge so the two meet without a seam.
+const BANK_K=.21,BANK_FADE=150,BANK_IN={L:(512-BANK_FADE)*BANK_K,R:(536-24-BANK_FADE)*BANK_K};   // how far each bank fully covers the ledge
+function bankFade(img,left){const c=mk(img.width,img.height),g2=c.getContext('2d');g2.drawImage(img,0,0);g2.globalCompositeOperation='destination-in';
+  const gr=g2.createLinearGradient(left?0:img.width,0,left?BANK_FADE:img.width-BANK_FADE,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'#000');
+  g2.fillStyle=gr;g2.fillRect(0,0,img.width,img.height);return c}
 function drawPit(p){
-  const cw0=ART.cap.width*TS,xa=p.a-S.cam,xb=p.b-S.cam,x0=xa-cw0,x1=xb+cw0,top=GY,bot=Y0+VH,[c0,c1]=LVL?['20,14,48','3,2,8']:['10,30,22','1,6,4'];
-  cx.save();cx.beginPath();cx.rect(x0-.5,top,x1-x0+1,bot-top);cx.clip();
-  // the far wall of the drop: the ledge's rock, deep in shadow and falling away to black
-  const rw=ART.rock.width*TS*.8,rh=ART.rock.height*TS*.8;for(let x=x0-((p.a*.7)%rw);x<x1;x+=rw)for(let y=top+4;y<bot;y+=rh-1)cx.drawImage(ART.rock,x,y,rw+.3,rh);
-  const gr=cx.createLinearGradient(0,top,0,bot);gr.addColorStop(0,`rgba(${c0},.55)`);gr.addColorStop(.35,`rgba(${c1},.85)`);gr.addColorStop(1,`rgb(${c1})`);
-  cx.fillStyle=gr;cx.fillRect(x0-1,top,x1-x0+2,bot-top);
-  for(const [x,d] of [[xa,1],[xb,-1]]){const s=cx.createLinearGradient(x,0,x+d*6,0);s.addColorStop(0,`rgba(${c1},.9)`);s.addColorStop(1,`rgba(${c1},0)`);
-    cx.fillStyle=s;cx.fillRect(Math.min(x,x+d*6),top,6,bot-top)}   // the walls close in at the sides
-  cx.restore();
-  const cap=ART.cap,cw=cw0,ch=cap.height*TS;
-  cx.save();cx.translate(xa,GTOP);cx.drawImage(cap,-cw,0,cw,ch);cx.restore();     // the ledge's end, left of the drop
-  cx.save();cx.translate(xb,GTOP);cx.scale(-1,1);cx.drawImage(cap,-cw,0,cw,ch);cx.restore();   // and mirrored on the right
-  // moss and vines spilling over both lips
-  const hang=LVL?['moss1','moss3','moss2']:['moss','vines','bushhang'],k=LVL?.17:.2;
-  for(const [x,d,j] of [[xa,1,0],[xb,-1,1]]){const n=hang[Math.floor(hash(p.a*.37+j)*hang.length)],w=LV[n][2]*k;
-    blit(n,d>0?x-w*.75:x-w*.25,GTOP+3,k,d<0,1)}
+  const xa=p.a-S.cam,xb=p.b-S.cam,x0=xa-BANK_IN.L,x1=xb+BANK_IN.R,bot=Y0+VH;
+  const gr=cx.createLinearGradient(0,GY,0,bot),c=LVL?'4,3,12':'3,10,8';
+  gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(.45,`rgba(${c},.75)`);gr.addColorStop(1,`rgb(${c})`);
+  cx.fillStyle=gr;cx.fillRect(x0,GY,x1-x0,bot-GY);   // the open drop: the far forest dimming to black
+  const k=BANK_K,top=GY+FOOT*.5-64*k;smooth(cx,k);
+  cx.drawImage(ART.bankL,xa-512*k,top,536*k,576*k);
+  cx.drawImage(ART.bankR,xb-24*k,top,536*k,576*k);
 }
 function drawFront(){
   const a0=Math.floor(S.cam/W),as=[area(a0),area(a0+1),area(a0+2)];if(a0>0)as.unshift(area(a0-1));
@@ -1076,7 +1067,7 @@ function draw(){
   list.filter(z=>z.st!=='ko').forEach(drawZ);
   drawDuckFire();drawThunder();
   {const pits=[];const a0=Math.floor(S.cam/W);for(let i=Math.max(0,a0-1);i<=a0+2;i++)pits.push(...area(i).pits);
-  cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.a-S.cam,Y0,p.b-p.a,VH+10);cx.clip('evenodd')}
+  cx.save();if(pits.length){cx.beginPath();cx.rect(-50,Y0,VW+100,VH+10);for(const p of pits)cx.rect(p.a-BANK_IN.L-S.cam,Y0,p.b-p.a+BANK_IN.L+BANK_IN.R,VH+10);cx.clip('evenodd')}   // the banks have their own grass
   tiled(ART.tufts,1,GTOP+FOOT-.4+TUFT0*TS,ART.tufts.width*TS,ART.tufts.height*TS);cx.restore()} // a row of grass blades in front of the feet
   drawFront();
   cx.imageSmoothingEnabled=false;
