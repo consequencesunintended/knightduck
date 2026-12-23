@@ -309,9 +309,9 @@ function course(a,i,X){
     const order=r()<.5?['pit','stairs']:['stairs','pit'];let c=X+44;
     for(const f of order){
       if(f==='pit'&&pit&&i>1&&r()<.4){   // a crate crossing: too wide to jump, but a crate pushed under the high ledge gets you up there
-        const w=50+r()*3,x=c+62+r()*8;if(x+w>X+W-26)continue;
-        pits.push({a:x,b:x+w});crates.push({x:c+6});
-        const q=float(pick(C.float),0,46);q.x=x+22-q.w;plats.push(q);c=x+w+22;continue}
+        // the crate starts 30-50 short of the ledge, never under it: you have to shove it into place
+        const q=float(pick(C.float),0,46),gap=30+r()*20,w=50+r()*3,x=c+6+20+gap+q.w-22;if(x+w>X+W-26)continue;
+        q.x=x+22-q.w;pits.push({a:x,b:x+w});crates.push({x:q.x-gap-20});plats.push(q);c=x+w+22;continue}
       if(f==='pit'&&pit){const wide=i>1&&r()<.45,w=wide?46+r()*14:19+r()*5,x=c+r()*14;if(x+w>X+W-26)continue;
         pits.push({a:x,b:x+w});
         if(wide){const s=pick(C.stone),q=float(s,0,13+r()*4);q.x=x+w/2-q.w/2;plats.push(q)}   // a stepping stone in the middle
