@@ -425,6 +425,8 @@ const DUCK_NEED=3;            // charged power attacks needed to earn the duck
 // The knight is 256x192 cells (feet at 128,176), the lightning 640x352 cells (feet at 128,314), both at the knight's scale.
 // Frames 21-30 strike: everything in the bolt's band dies outright, big enemies too, each once per cast.
 const THUNDER_NEED=10,TH_HOLD_MAX=1.5;
+// reach: the bolt (and its hit band) is stretched TH_REACH times from the hammer head, TH_X0 px ahead of the feet
+const TH_REACH=2,TH_X0=90,thX=x=>TH_X0+(x-TH_X0)*TH_REACH;
 const TH_MS=[150,100,100,90,90,80,70,80,90,60,60,60,60,60,60,60,60,60,70,65,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55];
 const TH_HIT={"21":[84,-71,213,44],"22":[72,-71,351,44],"23":[79,-72,398,44],"24":[82,-71,398,44],"25":[70,-71,398,44],"26":[78,-72,398,44],"27":[81,-71,398,44],"28":[70,-71,398,44],"29":[79,-72,398,44],"30":[82,-71,398,44]};   // [x,y,w,h] px from the feet (y up is negative)
 const THF=Array.from({length:45},(_,i)=>[(i%9)*256,(i/9|0)*192,256,192,128,176]);
@@ -529,7 +531,7 @@ function updThunder(dt){
     if(i===21){S.shake=14;S.flash=.18;snd(50,.8,'sawtooth',.16,25);snd(1800,.25,'square',.05,200);snd(120,.6,'square',.08,40)}}
   if(p.th>=9&&p.th<=17&&Math.random()<dt*30)S.parts.push({x:p.x+p.face*(Math.random()*6),y:GY-p.y-28-Math.random()*8,vx:(Math.random()-.5)*40,vy:-20-Math.random()*30,l:.4,c:Math.random()<.5?'#bff4ff':'#5fd0ff'});
   const box=TH_HIT[p.th];if(!box)return;
-  const [dx,dy,w,h]=box,l=p.face<0?p.x-(dx+w)*HK:p.x+dx*HK,r=l+w*HK,y0=p.y-(dy+h)*HK,y1=p.y-dy*HK;   // the band, as heights above the ground
+  const dx=thX(box[0]),w=box[2]*TH_REACH,[,dy,,h]=box,l=p.face<0?p.x-(dx+w)*HK:p.x+dx*HK,r=l+w*HK,y0=p.y-(dy+h)*HK,y1=p.y-dy*HK;   // the band, as heights above the ground
   for(const z of S.zs){if(p.tstruck.has(z))continue;
     const [L,R,Ht]=z.toad?toadBody(z):z.kettle?kettleBody(z):[z.x-6,z.x+6,20],zy=z.y||0;
     if(R>=l&&L<=r&&zy<=y1&&zy+Ht>=y0){p.tstruck.add(z);thunderKill(z)}}
@@ -1053,6 +1055,7 @@ function drawDuckFire(){
 function drawThunder(){
   const p=S.p;if(!(p.th>=0))return;const i=p.th;
   cx.save();cx.translate(p.x-S.cam,GY+FOOT-p.y);cx.scale(p.face*HK,HK);smooth(cx,HK);
+  if(i>=19){cx.translate(TH_X0,0);cx.scale(TH_REACH,1);cx.translate(-TH_X0,0)}   // the bolt itself reaches further
   cx.drawImage(ART.lt,(i%9)*640,(i/9|0)*352,640,352,-128,-314,640,352);cx.restore();
 }
 function drawKnight(){
