@@ -209,6 +209,7 @@ function part(n,ax,ay,sx,sy,k,flip,rows){const b=LV[n],h=rows||b[3];cx.save();cx
   cx.drawImage(ART.lv,b[0],b[1],b[2],h,-sx*k,-sy*k,b[2]*k,h*k);cx.restore()}
 // a tree assembled from your kit: root base, stacked trunk pieces, crown, each scaled so the trunk is one width all the way up
 const TW=9;
+const PLAT_EDGE=2,COYOTE=.12;   // how far past a ledge's end you can stand; how long after stepping off a jump still works
 function kitTree(t,x){
   const [b0,b1]=LTOP[t.b],kb=TW/(b1-b0),bh=LV[t.b][3];
   const base=GY+3-bh*kb+3*kb;            // where the base's trunk stub ends
@@ -341,7 +342,7 @@ function drawPlat(q){
   if(!q.post)return blit(q.n,q.x-S.cam,q.y-LTOP[q.n]*TS+LV[q.n][3]*TS,TS);
   const b=LV[q.n],x=q.x-S.cam-q.sx*q.k;let y=q.y-q.sy*q.k;
   do{cx.drawImage(ART.lv,b[0],b[1],b[2],b[3],x,y,b[2]*q.k,b[3]*q.k);y+=b[3]*q.k-1}while(q.stack&&y<GY+4)}
-function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);
+function nearPlats(){const a0=Math.floor(S.p.x/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);
   for(const c of S.crates)out.push({x:c.x,w:CRW,y:GY-CRH,crate:c});return out}   // a crate's lid is a ledge too
 // ================= crates: your Mossy Crate kit, with the overgrown crate from the Woodland Crate kit =================
 // 112x112 crate at the knight's scale. Hold GRAB beside one and move to push or pull it; stand on it to reach higher.
@@ -931,7 +932,8 @@ function update(dt){
   crateSides(px0);
   if(!S.crateHint)for(const c of S.crates)if(Math.abs(c.x+CRW/2-p.x)<34){S.crateHint=1;pop(c.x+CRW/2,GY-36,padOn?'HOLD RT TO PUSH / PULL':'HOLD E TO PUSH / PULL','#ffe9a8')}
   jb-=dt;ab-=dt;p.impact=Math.max(0,p.impact-dt);
-  if((keys.u||jb>0)&&(p.y<=0&&!p.fall||p.on)&&p.land<=0&&(!busy||p.atk>ATK[HIT+1])){jb=0;p.atk=-1;p.vy=168;p.on=0;p.y+=.01;snd(220,.12,'square',.035,520);burst(p.x,GY-p.y,5,DUST,40)}
+  p.coy=Math.max(0,(p.coy||0)-dt);const coyote=p.coy>0&&p.vy<=0&&p.y>-3;
+  if((keys.u||jb>0)&&(p.y<=0&&!p.fall||p.on||coyote)&&p.land<=0&&(!busy||p.atk>ATK[HIT+1])){jb=0;p.atk=-1;p.vy=168;p.on=0;p.coy=0;if(p.fall){p.fall=0;p.y=Math.max(p.y,0)}p.y+=.01;snd(220,.12,'square',.035,520);burst(p.x,GY-p.y,5,DUST,40)}
   if(ab>0&&!busy&&!p.pound){ab=0;
     if(p.y>6){p.pound=1;p.on=0;p.vy=p.vy>0?-60:p.vy;snd(500,.15,'square',.04,900)}
     else if(p.y<=0&&!p.fall||p.on)p.chg=.001;} // on the ground the swing waits for release: a tap smashes, a hold charges
@@ -957,10 +959,10 @@ function update(dt){
   if(p.atk>=0){const was=p.atk;p.atk+=dt;if(was<ATK[HIT]&&p.atk>=ATK[HIT])slam();if(p.atk>=ATK[6])p.atk=-1}
   p.land=Math.max(0,p.land-dt);
   // floating platforms: land on them from above, walk off the end to drop; a ground pound smashes straight through
-  const plats=nearPlats(),over=q=>p.x>q.x+3&&p.x<q.x+q.w-3;
-  if(p.on&&!plats.some(q=>over(q)&&Math.abs(GY-q.y-p.y)<.5)){p.on=0;p.vy=0}
+  const plats=nearPlats(),over=q=>p.x>q.x-PLAT_EDGE&&p.x<q.x+q.w+PLAT_EDGE;   // you can stand right out to the edge, toes over it
+  if(p.on&&!plats.some(q=>over(q)&&Math.abs(GY-q.y-p.y)<.5)){p.on=0;p.vy=0;p.coy=COYOTE}
   // valleys: step over the edge and you drop; the walls hold you in on the way down, and the bottom is the end
-  if(!p.fall&&p.y<=0&&!p.on){const q=pitAt(p.x,3);if(q){p.fall=q;p.vy=Math.min(p.vy,0);p.y=-.01;p.pound=0;p.chg=0;p.pw=-1;p.atk=-1}}
+  if(!p.fall&&p.y<=0&&!p.on){const q=pitAt(p.x,3);if(q){p.fall=q;p.coy=COYOTE;p.vy=Math.min(p.vy,0);p.y=-.01;p.pound=0;p.chg=0;p.pw=-1;p.atk=-1}}
   if(p.fall){if(p.y<-1)p.x=Math.max(p.fall.a+5,Math.min(p.fall.b-5,p.x));
     if(p.y<-70&&S.mode==='play'){S.hp=0;S.mode='over';p.dead=0;p.inv=0;S.shake=6;snd(160,.6,'square',.07,40);
       if(S.score>best){best=S.score;try{localStorage.setItem('laststand-best',best)}catch(e){}}}}
