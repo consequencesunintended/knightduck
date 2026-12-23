@@ -334,6 +334,16 @@ function course(a,i,X){
 // the valley under x, if any (shrunk by m on each side)
 function pitAt(x,m=0){const a=area(Math.max(0,Math.floor(x/W)));for(const p of a.pits)if(x>p.a+m&&x<p.b-m)return p;return null}
 // keep an enemy on its own stretch of ground between valleys: move it off any drop, and fence its walk
+// big enemies (toads, kettleslugs) stand well back from valleys, so you never have to fight one at a cliff's lip:
+// the spot nearest to where it wanted to be that has BIG_CLEAR of flat ground on both sides (or the roomiest one)
+const BIG_CLEAR=80;
+function safeX(i,want,taken){const pits=[];for(let k=i-1;k<=i+1;k++)if(k>=0)pits.push(...area(k).pits);
+  let best=null,bs=-1e9,bc=0;
+  for(let x=i*W+24;x<=(i+1)*W-24;x+=3){let c=1e9;for(const p of pits)c=Math.min(c,x<p.a?p.a-x:x>p.b?x-p.b:-1);
+    if(taken.some(t=>Math.abs(t-x)<36))c-=200;
+    const s=Math.min(c,BIG_CLEAR)*10-Math.abs(x-want);if(s>bs){bs=s;best=x;bc=c}}
+  if(bc<BIG_CLEAR-10)return null;   // no room far enough from the edge: this one stays home
+  taken.push(best);return best}
 function fence(z,m){const a=area(z.home);
   for(const p of a.pits){if(z.x>p.a-m&&z.x<p.b+m)z.x=(z.x-p.a<p.b-z.x&&p.a-m-z.lo>20)||p.b+m>z.hi-20?p.a-m:p.b+m}
   for(const p of a.pits){if(p.b<=z.x)z.lo=Math.max(z.lo,p.b+m);else z.hi=Math.min(z.hi,p.a-m)}
@@ -831,10 +841,11 @@ function spawnArea(i){
   if(i%4===2)S.blooms.push({x:lo+40+r()*(hi-lo-80),st:'idle',at:0,kind:'duck'});   // a duck shrine every fourth area
   for(const b of S.blooms){const p=pitAt(b.x,-12);if(p)b.x=p.b+16}   // never in a valley
   // a kettleslug from the third area on (always in the third, then most areas)
-  if(i===2||(i>2&&r()<.6)){S.left[i]++;const x=hi-50-r()*40;
-    S.zs.push(fence({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:KETTLE_HP,kind:0,kettle:1,sp:0,hit:0,kb:0,cd:1.5,seed:Math.random()*5},40))}
-  const toads=i>=4?2:i>=1?1:0;S.left[i]+=toads;   // milltoads from the second area on
-  for(let k=0;k<toads;k++){const x=lo+60+(k+.5)*(hi-lo-80)/toads+(r()-.5)*30;
+  const big=[];
+  if(i===2||(i>2&&r()<.6)){const x=safeX(i,hi-50-r()*40,big);if(x!==null){S.left[i]++;
+    S.zs.push(fence({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:KETTLE_HP,kind:0,kettle:1,sp:0,hit:0,kb:0,cd:1.5,seed:Math.random()*5},40))}}
+  const toads=i>=4?2:i>=1?1:0;   // milltoads from the second area on
+  for(let k=0;k<toads;k++){const x=safeX(i,lo+60+(k+.5)*(hi-lo-80)/toads+(r()-.5)*30,big);if(x===null)continue;S.left[i]++;
     S.zs.push(fence({x,home:i,lo,hi,tx:x,al:0,face:-1,st:'idle',t:0,wt:0,hp:TOAD_HP,kind:0,toad:1,sp:0,hit:0,kb:0,cd:1,seed:Math.random()*5},40))}
 }
 // frame in a standard sheet for the same moment
