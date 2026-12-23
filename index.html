@@ -267,6 +267,7 @@ function setLevel(n){
 }
 function wispArea(i,r,X,pick){
   const big=[],small=[],front=[],hang=[],plats=[],falls=[];
+  for(let k=0;k<5;k++)r();   // the seeded numbers start out small: skip those so every choice is a fair one
   if(i===0)big.push({n:'garch',x:X+8},{n:'oakG',x:X+168});
   else{const n=2+(r()<.4?1:0),slot=W/n,house=r()<.45?Math.floor(r()*n):-1;let prev='';   // at most one building per area
     for(let k=0;k<n;k++){let p=k===house?pick(LEVELS[1].BUILD):pick(BIG);if(p===prev)p=pick(BIG);prev=p;const w=LV[p][2]*PS;
