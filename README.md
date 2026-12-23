@@ -64,11 +64,12 @@ then open http://localhost:8000.
 | hold Space | hold X | wind up and spin; release when charged for a power slam |
 | X | Y or RB | duck fire, once the bar is full |
 | hold C, release | hold LB or LT, release | thunderstrike, earned every 10 kills: kills everything in its path, big enemies too |
+| hold E + ← → | hold RT + left / right | push or pull a crate; stand on it to reach high ledges |
 | ← → on the title screen | left / right | pick the level: Woodland Spring or Wispwood |
 | Enter | Start | start |
 | Esc | Start | pause |
 
-From the second area on, the ground has valleys: jump them (a wide one has a stepping stone in the middle), because falling in ends the run. Staircases of a stump or pillar, a floating ledge and a tall trunk or stump let you climb above the fight.
+From the second area on, the ground has valleys: jump them (a wide one has a stepping stone in the middle), because falling in ends the run. Staircases of a stump or pillar, a floating ledge and a tall trunk or stump let you climb above the fight. Some valleys are too wide to jump: push the nearby crate under the high ledge, climb it, and leap across from the ledge. Crates stop at a valley's edge, so you can't lose one.
 
 ## Desktop and Steam
 

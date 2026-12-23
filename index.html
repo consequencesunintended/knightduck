@@ -24,9 +24,11 @@ kbd{font:inherit;color:var(--ink);background:#2c5a3c;border:2px solid var(--edge
 .pad button:active,.pad button.on{background:var(--edge)}
 .pad #bf{flex:1.4;color:#2a1608;background:var(--acc);border-color:#b8860b}
 .pad #bd{flex:1.1;color:#2a1608;background:#ff9a3c;border-color:#b85a0b}
+.pad #bg{flex:.8;font-size:18px;color:#2a1608;background:#d9a66a;border-color:#8a5a2b}
 .pad #bt{flex:.9;font-size:20px;color:#06233a;background:#6fd3ff;border-color:#1f7fb8}
 p.note{font-size:10px;color:#86ad90;line-height:1.8;margin:10px 0 0}
 @media (pointer:coarse){.pad{display:flex}.keys{display:none}}
+@media (max-width:420px){.pad{gap:4px}.pad button{font-size:9px;border-width:3px}.pad #bt,.pad #bg{font-size:16px}}
 @media (prefers-reduced-motion:reduce){h1{text-shadow:none}}
 /* desktop build (Electron) and ?desktop: only the game, letterboxed to fill the window */
 html.desktop,html.desktop body{height:100%;overflow:hidden;background:#000;cursor:none}
@@ -48,6 +50,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <button id="bf" aria-label="Smash">SMASH</button>
     <button id="bd" aria-label="Duck special">DUCK</button>
     <button id="bt" aria-label="Thunderstrike">⚡</button>
+    <button id="bg" aria-label="Grab a crate">✋</button>
   </div>
   <div class="keys">
     <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move</span>
@@ -58,6 +61,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span>Keep walking right, or clear an area for a heart. Smash a heart bloom when you're hurt to heal, or a duck shrine to charge the duck</span>
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
+    <span>Hold <kbd>E</kbd> beside a crate and walk to push or pull it; stand on it to reach high ledges</span>
     <span>Every 10 kills earn a thunderstrike: hold <kbd>C</kbd>, release to strike everything ahead, big ones too</span>
     <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
     <span>Kettleslugs boil over and explode when set on fire: breathe the duck from far away</span>
@@ -91,7 +95,7 @@ function rng(seed){let s=(seed*9301+49297)%233280||1;return()=>(s=(s*16807)%2147
 // where each image lives (see README.md for the folder layout)
 const ASSET={'knight.png':'assets/knight/knight.png','kpow.png':'assets/knight/knight-power.png',
   'Duck-Special.png':'assets/knight/duck-special.png','Duck-Fire.png':'assets/knight/duck-fire.png',
-  'kth.png':'assets/knight/knight-thunder.png','light.png':'assets/knight/lightning.png',
+  'kth.png':'assets/knight/knight-thunder.png','kcrate.png':'assets/knight/knight-crate.png','crate.png':'assets/level/crate.png','light.png':'assets/knight/lightning.png',
   'shroom.png':'assets/enemies/grimcap/grimcap.png','shroom2.png':'assets/enemies/grimcap/grimcap-hurt-death.png','Grimcap-Burn.png':'assets/enemies/grimcap/grimcap-burn.png',
   'toad.png':'assets/enemies/milltoad/milltoad.webp',
   'kettle.webp':'assets/enemies/kettleslug/kettleslug.webp','kettle2.webp':'assets/enemies/kettleslug/kettleslug-hurt-death.webp','kboom.webp':'assets/enemies/kettleslug/kettleslug-boom.webp',
@@ -114,7 +118,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='11';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='12';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -132,7 +136,7 @@ function tint(img,filter){const c=mk(img.width,img.height),g=c.getContext('2d');
 function whiteOf(img){const c=mk(img.width,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);return c}
 function mirrorPair(img){const c=mk(img.width*2,img.height),g=c.getContext('2d');g.drawImage(img,0,0);g.translate(img.width*2,0);g.scale(-1,1);g.drawImage(img,0,0);return c}
 function prepArt(){
-  ART.k=IMG['knight.png'];ART.kW=whiteOf(ART.k);ART.kp=IMG['kpow.png'];ART.dk=IMG['Duck-Special.png'];ART.df=IMG['Duck-Fire.png'];ART.kth=IMG['kth.png'];ART.lt=IMG['light.png'];ART.burn=IMG['Grimcap-Burn.png'];
+  ART.k=IMG['knight.png'];ART.kW=whiteOf(ART.k);ART.kp=IMG['kpow.png'];ART.dk=IMG['Duck-Special.png'];ART.df=IMG['Duck-Fire.png'];ART.kth=IMG['kth.png'];ART.kc=IMG['kcrate.png'];ART.crate=IMG['crate.png'];ART.lt=IMG['light.png'];ART.burn=IMG['Grimcap-Burn.png'];
   ART.m=IMG['shroom.png'];ART.mW=whiteOf(ART.m);
   ART.s=tint(ART.m,'hue-rotate(200deg) saturate(1.15)'); // the quick blue-capped scouts
   for(const t of ENEMY_TYPES){t.img=t.tint?tint(IMG[t.sheet],t.tint):IMG[t.sheet];t.white=whiteOf(t.img)}
@@ -298,11 +302,15 @@ function post(n,x,height){   // a post standing on the ground whose top is `heig
 function float(n,x,height){return {n,x,w:LV[n][2]*TS,y:GY-height}}
 function course(a,i,X){
   const r=rng(i*733+91);for(let k=0;k<5;k++)r();
-  const C=COURSE[LVL],pick=l=>l[Math.floor(r()*l.length)],pits=[],plats=[];
+  const C=COURSE[LVL],pick=l=>l[Math.floor(r()*l.length)],pits=[],plats=[],crates=[];
   if(i>0){
     let pit=r()<(i===1?.45:.65),stairs=r()<.6;if(!pit&&!stairs)stairs=r()<.5;
     const order=r()<.5?['pit','stairs']:['stairs','pit'];let c=X+44;
     for(const f of order){
+      if(f==='pit'&&pit&&i>1&&r()<.4){   // a crate crossing: too wide to jump, but a crate pushed under the high ledge gets you up there
+        const w=50+r()*3,x=c+62+r()*8;if(x+w>X+W-26)continue;
+        pits.push({a:x,b:x+w});crates.push({x:c+6});
+        const q=float(pick(C.float),0,46);q.x=x+16-q.w;plats.push(q);c=x+w+22;continue}
       if(f==='pit'&&pit){const wide=i>1&&r()<.45,w=wide?46+r()*14:19+r()*5,x=c+r()*14;if(x+w>X+W-26)continue;
         pits.push({a:x,b:x+w});
         if(wide){const s=pick(C.stone),q=float(s,0,13+r()*4);q.x=x+w/2-q.w/2;plats.push(q)}   // a stepping stone in the middle
@@ -315,7 +323,7 @@ function course(a,i,X){
     }
     if(!pits.length&&!plats.length){const q=float(pick(C.float),0,29);q.x=X+36+r()*(W-72-q.w);plats.push(q)}
   }
-  a.pits=pits;a.plats=plats;
+  a.pits=pits;a.plats=plats;a.crates=crates;
   // nothing stands in a valley: no trees, plants or waterfalls over the drop
   const clear=(x0,x1)=>!pits.some(p=>x1>p.a-4&&x0<p.b+4);
   a.big=a.big.filter(q=>q.kit?clear(q.x-12,q.x+12):clear(q.x+LV[q.n][2]*PS*.2,q.x+LV[q.n][2]*PS*.8));
@@ -333,7 +341,41 @@ function drawPlat(q){
   if(!q.post)return blit(q.n,q.x-S.cam,q.y-LTOP[q.n]*TS+LV[q.n][3]*TS,TS);
   const b=LV[q.n],x=q.x-S.cam-q.sx*q.k;let y=q.y-q.sy*q.k;
   do{cx.drawImage(ART.lv,b[0],b[1],b[2],b[3],x,y,b[2]*q.k,b[3]*q.k);y+=b[3]*q.k-1}while(q.stack&&y<GY+4)}
-function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);return out}
+function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;i++)if(i>=0)out.push(...area(i).plats);
+  for(const c of S.crates)out.push({x:c.x,w:CRW,y:GY-CRH,crate:c});return out}   // a crate's lid is a ledge too
+// ================= crates: your Mossy Crate kit =================
+// 112x112 crate at the knight's scale. Hold GRAB beside one and move to push or pull it; stand on it to reach higher.
+// Knight-crate.png: 192x160 cells, row 0 pushing, row 1 pulling, 4 frames at 8 fps; the cell's point (176,148) sits
+// 4 px inside the crate's edge at floor level, mirrored for the other side. Crates stop at a valley's edge.
+const CRW=112*HK,CRH=112*HK,GRAB_R=15,PUSH_V=17,KCF=Array.from({length:12},(_,i)=>[(i%4)*192,(i/4|0)*160,192,160,112,148]);
+const gripX=(c,side)=>side>0?c.x+(4-64)*HK:c.x+CRW-(4-64)*HK;   // where the knight's body is while gripping that side
+function crateBlocked(nx,c){
+  for(let i=Math.floor(nx/W)-1;i<=Math.floor(nx/W)+1;i++)if(i>=0)for(const p of area(i).pits)if(nx+CRW>p.a-1&&nx<p.b+1)return p;
+  return null}
+function updGrip(dt,mv){
+  const p=S.p;
+  if(p.grab&&(!keys.g||p.y>0||p.fall||keys.u||jb>0||p.inv>1.05))p.grab=null;
+  if(!p.grab&&keys.g&&p.y<=0&&!p.fall&&!p.on&&p.atk<0&&p.pw<0&&!(p.chg>TAP)&&!(p.duck>=0)&&!(p.th>=0))
+    for(const c of S.crates){const side=p.x<c.x+CRW/2?1:-1,near=side>0?c.x-p.x:p.x-(c.x+CRW);
+      if(near<=GRAB_R&&near>-4){p.grab={c,side};p.gt=0;break}}
+  if(!p.grab)return false;
+  const {c,side}=p.grab;p.face=side;p.walk=0;p.gmv=0;
+  if(mv){let nx=c.x+mv*PUSH_V*dt;const q=crateBlocked(nx,c);
+    if(q)nx=mv>0?Math.min(nx,q.a-CRW-1):Math.max(nx,q.b+1);
+    if(pitAt(gripX({x:nx},side),2)||gripX({x:nx},side)<10)nx=c.x;   // pulling: don't back off a cliff
+    if(Math.abs(nx-c.x)>1e-4){c.x=nx;p.gmv=mv;p.gt+=dt;if((p.dust-=dt)<0){p.dust=.18;burst(c.x+(mv>0?0:CRW),GY-1,2,DUST,25,.3)}}}
+  p.x=gripX(c,side);return true}
+// the knight can't walk through a crate, only climb onto it
+function crateSides(px0){const p=S.p;
+  for(const c of S.crates){if(p.y>=CRH-1||p.grab)continue;const L=c.x-4,R=c.x+CRW+4;
+    if(p.x>L&&p.x<R)p.x=px0<=c.x+CRW/2?L:R}}
+function drawCrates(){
+  smooth(cx,HK);
+  for(const c of S.crates){const x=c.x-S.cam;if(x<-40||x>VW+40)continue;
+    shadow(x+CRW/2,GY,CRW*.55,0,.8);cx.drawImage(ART.crate,x,GY+FOOT*.5-CRH,CRW,CRH)}}
+function drawGrip(){const p=S.p,{c,side}=p.grab,i=p.gmv?(p.gt*8|0)%4:0,row=p.gmv&&p.gmv!==side?1:0;
+  cx.save();cx.translate((side>0?c.x+4*HK:c.x+CRW-4*HK)-S.cam,GY+FOOT);cx.scale(side*HK,HK);smooth(cx,HK);
+  cx.drawImage(ART.kc,i*192,row*160,192,160,-176,-148,192,160);cx.restore()}
 // a waterfall: the lip and the splash stay put, the column between them streams downward
 // ================= waterfalls: the Woodland Spring kit (source-sheets/level/woodland-spring) =================
 // drawSpring(ctx,x,y,width,drop,frame,seed) is the kit's own drawing code, unchanged: it paints a spring whose
@@ -393,7 +435,7 @@ function waterfall(f,x){
 // ================= state =================
 let best=0;try{best=+localStorage.getItem('laststand-best')||0}catch(e){}
 let S;
-function fresh(mode){return{v:10,mode,score:0,hp:3,ducks:0,duckReady:0,clock:0,shake:0,cam:0,sec:0,spawned:{},left:{},blooms:[],kills:0,thReady:0,flash:0,
+function fresh(mode){return{v:10,mode,score:0,hp:3,ducks:0,duckReady:0,clock:0,shake:0,cam:0,sec:0,spawned:{},left:{},blooms:[],crates:[],kills:0,thReady:0,flash:0,
   p:{x:70,y:0,vy:0,on:0,land:0,face:1,inv:0,atk:-1,pound:0,impact:0,walk:0,dead:0,dust:0,kb:0},zs:[],parts:[],pops:[]}}
 const keys={};let jb=0,ab=0;
 let ac;
@@ -775,7 +817,7 @@ function drawKettle(z){
 }
 
 function spawnArea(i){
-  S.spawned[i]=1;const r=rng(i*977+5),n=i===0?2:Math.min(5,2+Math.floor(i/2)),lo=i*W+12,hi=(i+1)*W-12,from=i===0?130:lo+30;
+  S.spawned[i]=1;for(const c of area(i).crates)S.crates.push({x:c.x,home:i});const r=rng(i*977+5),n=i===0?2:Math.min(5,2+Math.floor(i/2)),lo=i*W+12,hi=(i+1)*W-12,from=i===0?130:lo+30;
   S.left[i]=n;
   for(let k=0;k<n;k++){const scout=i>0&&Math.random()<Math.min(.45,.15+i*.08),x=from+(k+.5)*(hi-from)/n+(r()-.5)*20;
     const z={x,home:i,lo,hi,tx:x,pause:Math.random()*2,al:0,face:Math.random()<.5?1:-1,st:'walk',t:0,wt:Math.random()*9,hp:scout?2:4,kind:scout?1:0,
@@ -873,7 +915,7 @@ function update(dt){
   // knight
   if(p.pw===undefined)p.pw=-1;p.chg=p.chg||0;
   if(p.th===undefined)p.th=-1;
-  const mv=(keys.r?1:0)-(keys.l?1:0),busy=p.atk>=0||p.impact>0||p.inv>1.05||p.pw>=0||p.chg>TAP||p.duck>=0||p.th>=0;
+  const mv=(keys.r?1:0)-(keys.l?1:0),gripping=updGrip(dt,mv),px0=p.x,busy=gripping||p.atk>=0||p.impact>0||p.inv>1.05||p.pw>=0||p.chg>TAP||p.duck>=0||p.th>=0;
   if(p.duck===undefined)p.duck=-1;
   const cDown=keys.c&&!cWas;cWas=keys.c;
   if(cDown&&S.thReady&&!busy&&(p.y<=0&&!p.fall||p.on)){S.thReady=0;S.kills=0;p.th=0;p.tt=TH_MS[0];p.trel=0;p.thold=0;p.tstruck=new Set();p.walk=0;
@@ -886,6 +928,8 @@ function update(dt){
     if((p.y<=0&&!p.fall||p.on)&&(p.dust-=dt)<0){p.dust=.12;burst(p.x-p.face*4,GY-1-p.y,2,DUST,30,.4)}}
   else p.walk=0;
   if(p.kb){p.x+=p.kb*dt;p.kb*=.85;if(Math.abs(p.kb)<2)p.kb=0}
+  crateSides(px0);
+  if(!S.crateHint)for(const c of S.crates)if(Math.abs(c.x+CRW/2-p.x)<34){S.crateHint=1;pop(c.x+CRW/2,GY-36,padOn?'HOLD RT TO PUSH / PULL':'HOLD E TO PUSH / PULL','#ffe9a8')}
   jb-=dt;ab-=dt;p.impact=Math.max(0,p.impact-dt);
   if((keys.u||jb>0)&&(p.y<=0&&!p.fall||p.on)&&p.land<=0&&(!busy||p.atk>ATK[HIT+1])){jb=0;p.atk=-1;p.vy=168;p.on=0;p.y+=.01;snd(220,.12,'square',.035,520);burst(p.x,GY-p.y,5,DUST,40)}
   if(ab>0&&!busy&&!p.pound){ab=0;
@@ -974,6 +1018,7 @@ function drawWorld(){
   {const c=LVL?'4,3,12':'3,10,8',gr=cx.createLinearGradient(0,GY+18,0,Y0+VH);   // deeper down it all fades into the dark, like the banks
     gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(1,`rgba(${c},.88)`);cx.fillStyle=gr;cx.fillRect(0,GY+18,VW,Y0+VH-GY-18)}
   for(const a of as)for(const q of a.plats)if(!q.post)drawPlat(q);
+  drawCrates();
 }
 // a valley, from your Bottomless Pits kit: a takeoff bank and a landing bank, 536x576 each, the ground's surface on row 64;
 // the left bank's cliff edge is column 512, the right bank's column 24. Between them the backdrop shows, falling into darkness.
@@ -1059,6 +1104,7 @@ function drawThunder(){
   cx.drawImage(ART.lt,(i%9)*640,(i/9|0)*352,640,352,-128,-314,640,352);cx.restore();
 }
 function drawKnight(){
+  if(S.p.grab){shadow(S.p.x-S.cam,GY,9,0);return drawGrip()}
   const p=S.p,fr=pframe(),white=S.mode==='play'&&p.inv>1.22;
   // shadow on whatever is below: the ledge you're over, or the ground
   let sh=0;if(S.mode!=='over'||p.on)for(const q of nearPlats()){const h=GY-q.y;if(p.x>q.x+3&&p.x<q.x+q.w-3&&p.y>=h-.01&&h>sh)sh=h}
@@ -1128,9 +1174,9 @@ function draw(){
     txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,45,'#eaf5e4',6,'center');
     txt(cx,'<  '+LEVELS[LVL].name+'  >',W/2,57,LVL?'#b9a8ff':'#9fe07a',7,'center');   // left / right picks the level
     txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,71,'#cfe8d2',6,'center');
-    if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,84,W,40);
-      const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y DUCK FIRE   LB STRIKE   BACK QUIT']:
-        ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X DUCK FIRE   C STRIKE   ESC PAUSE / QUIT'];
+    if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,84,W,48);
+      const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y DUCK FIRE   LB STRIKE   BACK QUIT','HOLD RT TO PUSH OR PULL A CRATE']:
+        ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X DUCK FIRE   C STRIKE   ESC PAUSE / QUIT','HOLD E TO PUSH OR PULL A CRATE'];
       lines.forEach((s,i)=>txt(cx,s,W/2,94+i*9,'#cfe8d2',5,'center'))}
   }
   if(S.mode==='over'&&p.dead>1){
@@ -1152,7 +1198,7 @@ function draw(){
 const sh=document.getElementById('sheet'),sg=sh.getContext('2d');
 const K=i=>({a:'k',F:KF,i}),Mu=(i,a)=>({a:a||'m',F:MF,i});
 const KTF=Array.from({length:72},(_,i)=>[(i%9)*768,(i/9|0)*384,768,384,592,360]),KBF=Array.from({length:54},(_,i)=>[(i%9)*768,(i/9|0)*640,768,640,384,528]);
-const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,2,4,6,8,9,11,13,15].map(i=>({a:"kp",F:PF,i,k:1})),8],['POWER',[18,19,20,21,22,23,24,25,26].map(i=>({a:"kp",F:PF,i,k:1})),9],['DUCK',[0,3,6,9,12,15,18,23,25].map(i=>({a:"dk",F:DF,i,k:1})),6],['THUNDER',[0,4,8,12,18,20,22,26,40].map(i=>({a:"kth",F:THF,i,k:1})),8],
+const ROWS=[['IDLE',A.idle.map(K),5],['WALK',A.walk.map(K),13],['SMASH',[14,...A.smash,22].map(K),9],['JUMP',A.jump.map(K),4],['HURT',[...A.hurt,...A.ko].map(K),4],['CHARGE',[0,2,4,6,8,9,11,13,15].map(i=>({a:"kp",F:PF,i,k:1})),8],['POWER',[18,19,20,21,22,23,24,25,26].map(i=>({a:"kp",F:PF,i,k:1})),9],['DUCK',[0,3,6,9,12,15,18,23,25].map(i=>({a:"dk",F:DF,i,k:1})),6],['THUNDER',[0,4,8,12,18,20,22,26,40].map(i=>({a:"kth",F:THF,i,k:1})),8],['CRATE',[0,1,2,3,4,5,6,7].map(i=>({a:"kc",F:KCF,i,k:1})),8],
   ['BRUTE',M.walk.map(i=>Mu(i)),11],['CLUB',[14,...M.atk,22].map(i=>Mu(i)),8],['JUMP',[23,24,25,26].map(i=>Mu(i)),5],['HIT',[27,28,29,30,31,32,33,34,35].map(i=>({a:'m2',F:M2F,i,k:3.1})),12],['DEATH',[0,2,4,7,10,13,16,20,24].map(i=>({a:'m2',F:M2F,i,k:3.1})),8],['SCOUT',M.walk.map(i=>Mu(i,'s')),15],
   ...[['TOAD',0,36,9],['HOP',36,9,12],['TONGUE',45,27,12],['HURT',72,9,12],['DEATH',81,27,10],['FAN',108,40,14]].map(([n,s,c,fps])=>[n,Array.from({length:c},(_,i)=>({a:'toad',F:TF,i:s+i,k:1.95/TS_})).filter((f,i)=>i%Math.ceil(c/9)===0),fps]),
   ...[['KETTLE','kt',0,27,10],['CRAWL','kt',27,18,9],['SMOKE','kt',45,27,12],['K HURT','kt2',0,9,14],['K DEATH','kt2',9,27,12],['BOIL','kb',0,20,12],['BOOM','kb',20,34,14]].map(([n,a,s,c,fps])=>
@@ -1176,7 +1222,7 @@ function drawSheet(t){
 
 // ================= input =================
 let duckKey=0;
-const map={ArrowUp:'u',KeyW:'u',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'f',KeyJ:'f',KeyK:'f',KeyC:'c'};
+const map={ArrowUp:'u',KeyW:'u',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'f',KeyJ:'f',KeyK:'f',KeyC:'c',KeyE:'g'};
 addEventListener('keydown',e=>{
   padOn=0;
   // Alt+Enter: windowed / fullscreen (the desktop app normally catches it first; this is the fallback)
@@ -1191,15 +1237,15 @@ addEventListener('keydown',e=>{
   if((e.code==='Enter'||e.code==='Space')&&S.mode!=='play'&&!(S.mode==='over'&&S.p.dead<1)){start();ab=0;e.preventDefault()}
 });
 addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=0});
-addEventListener('blur',()=>{keys.l=keys.r=keys.f=keys.u=keys.c=0;if(S.mode==='play')paused=1}); // e.g. alt-tab or the Steam overlay
+addEventListener('blur',()=>{keys.l=keys.r=keys.f=keys.u=keys.c=keys.g=0;if(S.mode==='play')paused=1}); // e.g. alt-tab or the Steam overlay
 
 // controllers (standard mapping; Steam Input presents any pad this way):
-// stick or d-pad move, A jump, X or B smash (hold to charge), Y or RB duck fire, LB or LT thunderstrike, Start pause, Back quit
+// stick or d-pad move, A jump, X or B smash (hold to charge), Y or RB duck fire, LB or LT thunderstrike, RT or R3 grab a crate, Start pause, Back quit
 let padOn=0,padPrev={};
 function pollPad(){
   const gp=[...(navigator.getGamepads?.()||[])].find(g=>g&&g.connected);if(!gp)return;
   const b=i=>!!gp.buttons[i]?.pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
-  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),c:b(4)||b(6),start:b(9),back:b(8)};
+  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),c:b(4)||b(6),g:b(7)||b(11),start:b(9),back:b(8)};
   const down=k=>now[k]&&!padPrev[k],up=k=>!now[k]&&padPrev[k];
   if(Object.keys(now).some(down))padOn=1;
   if(down('start')){if(S.mode==='play')paused^=1;else if(S.mode!=='over'||S.p.dead>=1)start()}
@@ -1207,13 +1253,13 @@ function pollPad(){
   else if(!paused){
     if(S.mode==='title'&&(down('l')||down('r')))pickLevel();
     else if(S.mode!=='play'&&(down('u')||down('f'))&&(S.mode!=='over'||S.p.dead>=1)){start();ab=0}
-    else for(const k of['l','r','u','f','c']){if(down(k)){keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15}if(up(k))keys[k]=0}
+    else for(const k of['l','r','u','f','c','g']){if(down(k)){keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15}if(up(k))keys[k]=0}
     if(down('d'))duckKey=1;
   }
   padPrev=now;
 }
 document.getElementById('bd').addEventListener('pointerdown',e=>{e.preventDefault();duckKey=1});
-[['bl','l'],['br','r'],['bu','u'],['bf','f'],['bt','c']].forEach(([id,k])=>{
+[['bl','l'],['br','r'],['bu','u'],['bf','f'],['bt','c'],['bg','g']].forEach(([id,k])=>{
   const b=document.getElementById(id);
   b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode==='title'&&(k==='l'||k==='r')){pickLevel();return}if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
   const up=()=>{keys[k]=0;b.classList.remove('on')};
