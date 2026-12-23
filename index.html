@@ -310,7 +310,7 @@ function course(a,i,X){
       if(f==='pit'&&pit&&i>1&&r()<.4){   // a crate crossing: too wide to jump, but a crate pushed under the high ledge gets you up there
         const w=50+r()*3,x=c+62+r()*8;if(x+w>X+W-26)continue;
         pits.push({a:x,b:x+w});crates.push({x:c+6});
-        const q=float(pick(C.float),0,46);q.x=x+16-q.w;plats.push(q);c=x+w+22;continue}
+        const q=float(pick(C.float),0,46);q.x=x+22-q.w;plats.push(q);c=x+w+22;continue}
       if(f==='pit'&&pit){const wide=i>1&&r()<.45,w=wide?46+r()*14:19+r()*5,x=c+r()*14;if(x+w>X+W-26)continue;
         pits.push({a:x,b:x+w});
         if(wide){const s=pick(C.stone),q=float(s,0,13+r()*4);q.x=x+w/2-q.w/2;plats.push(q)}   // a stepping stone in the middle
@@ -347,7 +347,7 @@ function nearPlats(){const a0=Math.floor(S.cam/W),out=[];for(let i=a0-1;i<=a0+1;
 // 112x112 crate at the knight's scale. Hold GRAB beside one and move to push or pull it; stand on it to reach higher.
 // Knight-crate.png: 192x160 cells, row 0 pushing, row 1 pulling, 4 frames at 8 fps; the cell's point (176,148) sits
 // 4 px inside the crate's edge at floor level, mirrored for the other side. Crates stop at a valley's edge.
-const CRW=112*HK,CRH=112*HK,GRAB_R=15,PUSH_V=17,KCF=Array.from({length:12},(_,i)=>[(i%4)*192,(i/4|0)*160,192,160,112,148]);
+const CRATE_SINK=5/7.5,CRW=112*HK,CRH=112*HK-CRATE_SINK,GRAB_R=15,PUSH_V=17,KCF=Array.from({length:12},(_,i)=>[(i%4)*192,(i/4|0)*160,192,160,112,148]);
 const gripX=(c,side)=>side>0?c.x+(4-64)*HK:c.x+CRW-(4-64)*HK;   // where the knight's body is while gripping that side
 function crateBlocked(nx,c){
   for(let i=Math.floor(nx/W)-1;i<=Math.floor(nx/W)+1;i++)if(i>=0)for(const p of area(i).pits)if(nx+CRW>p.a-1&&nx<p.b+1)return p;
@@ -372,7 +372,7 @@ function crateSides(px0){const p=S.p;
 function drawCrates(){
   smooth(cx,HK);
   for(const c of S.crates){const x=c.x-S.cam;if(x<-40||x>VW+40)continue;
-    shadow(x+CRW/2,GY,CRW*.55,0,.8);cx.drawImage(ART.crate,x,GY+FOOT*.5-CRH,CRW,CRH)}}
+    shadow(x+CRW/2,GY,CRW*.55,0,.8);cx.drawImage(ART.crate,x,GY+FOOT*.5+CRATE_SINK-112*HK,CRW,112*HK)}}
 function drawGrip(){const p=S.p,{c,side}=p.grab,i=p.gmv?(p.gt*8|0)%4:0,row=p.gmv&&p.gmv!==side?1:0;
   cx.save();cx.translate((side>0?c.x+4*HK:c.x+CRW-4*HK)-S.cam,GY+FOOT);cx.scale(side*HK,HK);smooth(cx,HK);
   cx.drawImage(ART.kc,i*192,row*160,192,160,-176,-148,192,160);cx.restore()}
