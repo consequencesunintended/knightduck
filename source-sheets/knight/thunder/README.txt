@@ -1,0 +1,5 @@
+THUNDERSTRIKE
+All sheets use nine columns, five rows and zero-based indices.
+Charge 0–8. While held loop 9–17. Release 18–44. Use ms in thunder.json for frame durations. The preview holds two cycles.
+Draw thunder-combined.png with 640 × 352 cells and feet at (128,314). Or use knight-thunder.png with 256 × 192 cells and feet at (128,176), plus lightning.png with 640 × 352 cells at the combined pivot. Keep the two foot points together. For left-facing attacks mirror around the foot point. The preview scenery and enemies are separate.
+Thunderstrike.mjs is optional. Create tick = startThunderstrike(data, performance.now()) when pressed. Each update call tick(now, held, footX, footY, facing, enemies, kill). Facing is 1 or -1. Return value is frame index or -1 when finished. Supply enemy objects with world-space left, right, top and bottom and your own kill callback. Only frames 21–30 deal damage. Each enemy is struck once per cast. JSON hit rectangles are [x,y,width,height] relative to feet. Hammer coordinates use knight cell top left.

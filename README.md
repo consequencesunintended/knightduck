@@ -63,6 +63,7 @@ then open http://localhost:8000.
 | Space or J | X or B | smash; in mid-air, ground pound |
 | hold Space | hold X | wind up and spin; release when charged for a power slam |
 | X | Y or RB | duck fire, once the bar is full |
+| hold C, release | hold LB or LT, release | thunderstrike, earned every 10 kills: kills everything in its path, big enemies too |
 | Enter | Start | start |
 | Esc | Start | pause |
 
