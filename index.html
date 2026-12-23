@@ -121,7 +121,7 @@ const ENEMY_TYPES=[
 // where each animation starts in a standard sheet, and how many frames it has
 const STD={idle:[0,5],walk:[9,9],attack:[18,9],jump:[27,4],death:[36,27],injured:[63,9],wounded:[72,9],burn:[81,36]};
 for(const t of ENEMY_TYPES)ASSET[t.sheet]=t.sheet;
-const ASSET_V='14';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
+const ASSET_V='15';   // bump when an image is replaced under the same name, so browsers don't keep showing a cached old one
 const IMG={};Object.keys(ASSET).forEach(n=>{const im=new Image();im.src=ASSET[n]+'?v='+ASSET_V;IMG[n]=im});
 // frames: [x, y, w, h, anchorX (body centre, matched frame to frame), anchorY (ground)] in atlas pixels
 const KF=[[4,4,134,117,70.3,117],[189,4,134,117,73.3,117],[374,4,138,117,68.8,117],[559,4,136,117,73.9,117],[744,4,136,117,71.6,117],[929,4,136,117,74.3,114],[1114,4,135,117,73.7,117],[1299,4,136,117,72.9,117],[4,179,132,117,73.1,117],[189,179,135,117,74.4,117],[374,179,139,117,77.2,117],[559,179,131,117,72.6,117],[744,179,136,117,72.0,117],[929,179,141,117,75.4,117],[1114,179,139,167,73.2,157],[1299,179,134,167,69.4,159],[4,354,129,167,69.9,159],[189,354,131,167,99.0,161],[374,354,96,167,69.9,160],[559,354,177,167,69.4,160],[744,354,155,167,69.4,160],[929,354,124,167,72.0,163],[1114,354,137,167,71.0,160],[1299,354,136,137,72.2,137],[4,529,136,137,69.5,137],[189,529,129,137,67.7,137],[374,529,135,137,72.0,137],[559,529,133,130,69.3,130],[744,529,132,130,59.7,130],[929,529,128,130,52.3,130],[1114,529,142,130,54.1,127],[1299,529,164,130,57.2,130]];
@@ -363,9 +363,9 @@ function nearPlats(){const a0=Math.floor(S.p.x/W),out=[];for(let i=a0-1;i<=a0+1;
 // ================= crates: your Mossy Crate kit, with the overgrown crate from the Woodland Crate kit =================
 // 112x112 crate at the knight's scale. Hold GRAB beside one and move to push or pull it; stand on it to reach higher.
 // Knight-crate.png: 192x160 cells, row 0 pushing, row 1 pulling, 4 frames at 8 fps; the cell's point (176,148) sits
-// 12 px inside the crate's edge at floor level (CRATE_GRIP), mirrored for the other side. Crates stop at a valley's edge.
+// 12 px inside the crate's edge at floor level (11 for Pip), mirrored for the other side. Crates stop at a valley's edge.
 const CRATE_SINK=5/7.5,CRW=112*HK,CRH=112*HK-CRATE_SINK,GRAB_R=15,PUSH_V=17,KCF=Array.from({length:12},(_,i)=>[(i%4)*192,(i/4|0)*160,192,160,112,148]);
-const CRATE_GRIP=12,gripX=(c,side)=>side>0?c.x+(CRATE_GRIP-64)*HK:c.x+CRW-(CRATE_GRIP-64)*HK;   // where the knight's body is while gripping that side
+const gripIn=()=>HR().grip||12,gripX=(c,side)=>side>0?c.x+(gripIn()-64)*HK:c.x+CRW-(gripIn()-64)*HK;   // where the knight's body is while gripping that side
 function crateBlocked(nx,c){
   for(let i=Math.floor(nx/W)-1;i<=Math.floor(nx/W)+1;i++)if(i>=0)for(const p of area(i).pits)if(nx+CRW>p.a-1&&nx<p.b+1)return p;
   return null}
@@ -391,7 +391,7 @@ function drawCrates(){
   for(const c of S.crates){const x=c.x-S.cam;if(x<-40||x>VW+40)continue;
     shadow(x+CRW/2,GY,CRW*.55,0,.8);cx.drawImage(ART.crate,x,GY+FOOT*.5+CRATE_SINK-112*HK,CRW,112*HK)}}
 function drawGrip(){const p=S.p,{c,side}=p.grab,i=p.gmv?(p.gt*8|0)%4:0,row=p.gmv&&p.gmv!==side?1:0;
-  cx.save();cx.translate((side>0?c.x+CRATE_GRIP*HK:c.x+CRW-CRATE_GRIP*HK)-S.cam,GY+FOOT);cx.scale(side*HK,HK);smooth(cx,HK);
+  cx.save();cx.translate((side>0?c.x+gripIn()*HK:c.x+CRW-gripIn()*HK)-S.cam,GY+FOOT);cx.scale(side*HK,HK);smooth(cx,HK);
   cx.drawImage(ART.kc,i*192,row*160,192,160,-176,-148,192,160);cx.restore()}
 // a waterfall: the lip and the splash stay put, the column between them streams downward
 // ================= waterfalls: the Woodland Spring kit (source-sheets/level/woodland-spring) =================
@@ -468,15 +468,20 @@ function pop(x,y,s,c){S.pops.push({x,y,s,c,t:0})}
 function start(){S=fresh('play');paused=0;snd(440,.15,'square',.05,880)}
 let paused=0;
 function pickLevel(){setLevel(LVL^1);snd(520,.08,'square',.04,780)}
-// ---------- the heroes: the knight with his duck, or Pip the mouse with her acorn mallet (your Pip-Acorn kit) ----------
-// Pip's sheets are drop-in swaps for the knight's (same cells, same anchors). Her special hurls a volley of acorns
+// ---------- the heroes: the knight with his duck, or Pip the mouse with her bow drill (your Pip-Drill kit) ----------
+// Pip's sheets are drop-in swaps for the knight's (same cells; her own feet on the standard sheet). Her charge drills
+// up heat (power frames 0-16, squeezed into the same charge time) and holds the ignition (17) instead of spinning. Her special hurls a volley of acorns
 // instead of fire: it knocks out mushrooms and toads (no fan blows acorns back), but bounces off a kettleslug's shell.
 const HEROES=[
   {name:'SIR KNIGHT',sp:'DUCK',col:'#cfe0ea',bolt:['#ffffff','#bff4ff','#5fd0ff','#2a8fe0'],flash:'225,248,255'},
-  {name:'PIP',sp:'ACORNS',col:'#ffb6a8',acorns:1,bolt:['#fff6c8','#c8e86a','#7cb83a','#8a5a2b'],flash:'236,255,214'}];
+  {name:'PIP',sp:'ACORNS',col:'#ffb6a8',acorns:1,drill:1,grip:11,bolt:['#fff6c8','#c8e86a','#7cb83a','#8a5a2b'],flash:'236,255,214'}];
+// Pip's standard sheet: 185x175 cells, 8 columns, her feet at the kit's anchors (Pip-anchors.json)
+const PIP_FEET=[[80,121],[79,121],[77,121],[78,121],[80,121],[79,121],[77,121],[78,121],[76,121],[71,121],[71,121],[71,121],[71,121],[71,121],[76,121],[76,121],[82,164],[99,164],[82,164],[71,164],[67,164],[67,164],[73,164],[80,164],[80,134],[71,134],[76,134],[71,134],[71,134],[71,134],[71,134],[71,134]];
+const PIP_KF=PIP_FEET.map(([x,y],i)=>[(i%8)*185,(i/8|0)*175,185,175,x,y]),KNIGHT_KF=KF.slice();
+HEROES[0].kf=KNIGHT_KF;HEROES[1].kf=PIP_KF;
 let HERO=0;try{HERO=+localStorage.getItem('laststand-hero')===1?1:0}catch(e){}
 const HR=()=>HEROES[HERO];
-function setHero(n){HERO=n;Object.assign(ART,HEROES[n].art);sheetDone=0;try{localStorage.setItem('laststand-hero',n)}catch(e){}}
+function setHero(n){HERO=n;Object.assign(ART,HEROES[n].art);KF.splice(0,KF.length,...HEROES[n].kf);sheetDone=0;try{localStorage.setItem('laststand-hero',n)}catch(e){}}
 function pickHero(){setHero(HERO^1);snd(660,.08,'square',.04,990)}
 const quit=()=>window.desktop?.quit?.();
 
@@ -513,6 +518,7 @@ const FIRE_END=(DUCK.fireAt+DUCK.fire.frames*DUCK.fire.ms)/1000;
 const BURN_END=DUCK.burnMs.reduce((a,b)=>a+b,0)/1000;
 function msFrame(t,arr){t*=1000;if(t<0)return -1;for(let i=0;i<arr.length;i++){if(t<arr[i])return i;t-=arr[i]}return arr.length-1}
 const TAP=.2,WIND=.55,FULL=1.1; // hold longer than TAP to start charging; wind up for WIND, then spin; FULL is a complete charge
+const DRILL_ENDS=[100,230,360,480,600,710,810,910,1000,1090,1170,1250,1320,1390,1460,1540,1630];   // Pip-charge.mjs
 const SPIN_MS=55,REL_MS=[95,70,60,65,85,100,90,115,150];   // the kit's timings: one spin frame, and the release frames
 const PW_END=REL_MS.reduce((a,b)=>a+b,0)/1000,SLAM_T=REL_MS.slice(0,6).reduce((a,b)=>a+b,0)/1000,LEAP_T=REL_MS[0]/1000;   // the hammer lands on frame 24
 function pframe(){
@@ -522,6 +528,7 @@ function pframe(){
   if(p.th>=0)return 500+p.th;
   if(p.duck>=0)return 300+msFrame(p.duck,DUCK.knightMs);
   if(p.pw>=0)return 200+18+msFrame(p.pw,REL_MS);
+  if(p.chg>TAP&&HR().drill){const t=(p.chg-TAP)/(FULL-TAP)*1630;return 200+(t>=1630?17:DRILL_ENDS.findIndex(e=>t<e))}
   if(p.chg>TAP){const t=p.chg-TAP;return 200+(t<WIND?Math.min(8,t/WIND*9|0):9+((t-WIND)*1000/(p.chg>=FULL?SPIN_MS*.75:SPIN_MS)|0)%9)}
   if(p.pound)return A.smash[3];
   if(p.impact>0)return A.smash[5];
